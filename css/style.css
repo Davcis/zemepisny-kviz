@@ -1,5 +1,5 @@
 /* Zeměpisný kvíz – styly
-   Bílé UI s modrou jako na mapách, mobil na prvním místě, tmavý režim podle systému.
+   Bílé UI s černou, ostré hrany, mobil na prvním místě, tmavý režim podle systému.
 
    Rozvržení:
    - .container  – centrovaný obsah s okraji (max. 1120 px)
@@ -11,18 +11,17 @@
 :root {
   color-scheme: light;
 
-  /* Barvy: bílý podklad, modrá jako na mapách (moře), korálová pro zvýraznění */
+  /* Barvy: bílý podklad, černá pro tlačítka a výběr, hlavička z tmavě šedé do černé */
   --bg: #ffffff;
-  --surface: #f3f5f9;
-  --border: #e3e7ef;
-  --text: #121826;
-  --muted: #5f6b82;
-  --accent: #1f4fd8;        /* hlavní modrá: tlačítka, výběr, postup */
-  --accent-ink: #ffffff;    /* text na modré */
-  --accent-soft: #e9efff;
-  --sea-1: #2456e6;         /* přechod v hlavičce */
-  --sea-2: #0f2f8f;
-  --coral: #ff6a4d;         /* ostré zvýraznění (rekord, číslo v kruhu) */
+  --surface: #f4f4f4;
+  --border: #e4e4e4;
+  --text: #111111;
+  --muted: #666666;
+  --accent: #111111;        /* hlavní barva: tlačítka, výběr, postup */
+  --accent-ink: #ffffff;    /* text na hlavní barvě */
+  --accent-soft: #f0f0f0;
+  --sea-1: #2e2e2e;         /* přechod v hlavičce: tmavě šedá → černá */
+  --sea-2: #000000;
 
   --good: #137a43;
   --good-bg: #e3f5ea;
@@ -30,8 +29,8 @@
   --ok-bg: #fdf2dc;
   --bad: #b3261e;
   --bad-bg: #fdecea;
-  --info: #1f4fd8;
-  --info-bg: #e9efff;
+  --info: #111111;
+  --info-bg: #f0f0f0;
 
   --shadow: 0 1px 2px rgb(18 24 38 / 0.06), 0 8px 24px rgb(18 24 38 / 0.08);
 
@@ -51,8 +50,6 @@
   --topbar-h: 60px;
   --tabbar-h: 64px;
 
-  --radius: 16px;
-  --radius-sm: 12px;
   --font: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -60,26 +57,28 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #0c111d;
-    --surface: #161d2c;
-    --border: #253049;
-    --text: #edf1f8;
-    --muted: #9aa5bc;
-    --accent: #7b9bff;
-    --accent-ink: #0c111d;
-    --accent-soft: #1b2645;
-    --sea-1: #1d3fb0;
-    --sea-2: #0b1a52;
+    --bg: #0a0a0a;
+    --surface: #161616;
+    --border: #2a2a2a;
+    --text: #f2f2f2;
+    --muted: #9a9a9a;
+    --accent: #f2f2f2;
+    --accent-ink: #0a0a0a;
+    --accent-soft: #1f1f1f;
+    --sea-1: #262626;
+    --sea-2: #000000;
     --good: #5fd394;
     --good-bg: #12301f;
     --ok: #f3c063;
     --ok-bg: #33270e;
     --bad: #ff8a80;
     --bad-bg: #3a1714;
-    --info: #9db4ff;
-    --info-bg: #1b2645;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+    --info: #f2f2f2;
+    --info-bg: #1f1f1f;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.5);
   }
+  /* Černá hlavička na černém pozadí potřebuje obrys */
+  .hero { border: 1px solid var(--border); }
 }
 
 @media (min-width: 600px) {
@@ -209,7 +208,6 @@ svg.lucide { width: 18px; height: 18px; flex-shrink: 0; stroke-width: 2; }
   font-weight: 600;
   color: var(--bad);
   background: var(--bad-bg);
-  border-radius: 999px;
 }
 .net svg.lucide { width: 14px; height: 14px; }
 
@@ -237,7 +235,6 @@ svg.lucide { width: 18px; height: 18px; flex-shrink: 0; stroke-width: 2; }
   font-weight: 600;
   color: var(--muted);
   text-decoration: none;
-  border-radius: var(--radius-sm);
 }
 .tabbar a[aria-current="page"] { color: var(--text); }
 .tabbar svg.lucide { width: 22px; height: 22px; }
@@ -297,7 +294,6 @@ input, select {
   padding: var(--space-2) var(--space-3);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
 }
 input:focus, select:focus { outline: 2px solid var(--text); outline-offset: -1px; }
 
@@ -329,7 +325,6 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
   color: var(--accent-ink);
   background: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
   text-decoration: none;
@@ -351,7 +346,6 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
   color: var(--muted);
   background: transparent;
   border: 0;
-  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .icon-btn:hover { background: var(--surface); color: var(--text); }
@@ -367,7 +361,6 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
   padding: var(--space-1) var(--space-2);
   text-align: center;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
@@ -389,7 +382,6 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
   padding: var(--space-4);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
 }
 .card-main { flex: 1; min-width: 0; text-decoration: none; }
 a.card-main:hover .card-title { text-decoration: underline; }
@@ -397,7 +389,7 @@ a.card-main:hover .card-title { text-decoration: underline; }
 .card-sub { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 .card-side { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
 
-.panel { padding: var(--space-4); background: var(--surface); border-radius: var(--radius); }
+.panel { padding: var(--space-4); background: var(--surface); }
 
 /* =========================================================
    Štítky
@@ -410,7 +402,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   padding: 3px 10px;
   font-size: 13px;
   font-weight: 700;
-  border-radius: 999px;
   white-space: nowrap;
 }
 .tag-ujde { color: var(--ok); background: var(--ok-bg); }
@@ -430,7 +421,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   font-size: 15px;
   color: var(--muted);
   background: var(--surface);
-  border-radius: var(--radius);
 }
 .state-error { color: var(--bad); background: var(--bad-bg); }
 .state-info { color: var(--info); background: var(--info-bg); }
@@ -455,8 +445,8 @@ a.card-main:hover .card-title { text-decoration: underline; }
   font-variant-numeric: tabular-nums;
 }
 
-.progress { height: 6px; overflow: hidden; background: var(--surface); border-radius: 999px; }
-.progress span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.2s; }
+.progress { height: 6px; overflow: hidden; background: var(--surface); }
+.progress span { display: block; height: 100%; background: var(--accent); transition: width 0.2s; }
 
 .question { font-size: clamp(22px, 1.2vw + 16px, 30px); }
 
@@ -478,7 +468,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .option:not(:disabled):hover { background: var(--surface); border-color: var(--muted); }
@@ -492,7 +481,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   flex-shrink: 0;
   font-size: 13px;
   background: var(--surface);
-  border-radius: 999px;
 }
 .option.is-correct { color: var(--good); background: var(--good-bg); border-color: var(--good); }
 .option.is-wrong { color: var(--bad); background: var(--bad-bg); border-color: var(--bad); }
@@ -507,12 +495,11 @@ a.card-main:hover .card-title { text-decoration: underline; }
   height: auto;
   object-fit: cover;
   background: var(--surface);
-  border-radius: 4px;
   box-shadow: 0 0 0 1px var(--border);
 }
-.flag-big { width: 240px; max-width: 100%; aspect-ratio: 3 / 2; border-radius: var(--radius-sm); }
+.flag-big { width: 240px; max-width: 100%; aspect-ratio: 3 / 2; }
 .flag-medium { width: 48px; aspect-ratio: 3 / 2; }
-.flag-small { display: inline-block; width: 24px; aspect-ratio: 3 / 2; border-radius: 2px; }
+.flag-small { display: inline-block; width: 24px; aspect-ratio: 3 / 2; }
 /* Obrázek se nenačetl (offline) – zůstane jen šedý obdélník */
 .flag-missing { color: transparent; }
 
@@ -531,7 +518,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   color: var(--muted);
   font-weight: 600;
   text-decoration: none;
-  border-radius: var(--radius-sm);
 }
 .back:hover { color: var(--text); background: var(--surface); }
 
@@ -549,7 +535,7 @@ a.card-main:hover .card-title { text-decoration: underline; }
    ========================================================= */
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-.stat { padding: var(--space-4); background: var(--surface); border-radius: var(--radius); }
+.stat { padding: var(--space-4); background: var(--surface); }
 .stat-value { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .stat-label { font-size: 13px; color: var(--muted); }
 
@@ -577,21 +563,20 @@ a.card-main:hover .card-title { text-decoration: underline; }
    Vzhled: logo, hlavička s vlajkami, karty, grafy
    ========================================================= */
 
-/* Logo: modrý kroužek s glóbusem */
+/* Logo: černý čtverec s glóbusem */
 .brand svg.lucide {
   width: 32px;
   height: 32px;
   padding: 6px;
   color: var(--accent-ink);
   background: var(--accent);
-  border-radius: 50%;
 }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.btn:not(:disabled):hover { filter: brightness(1.08); }
+.btn:not(.btn-ghost):not(:disabled):hover { opacity: 0.85; }
 
-/* Hlavička (úvod kvízu, detail země): modrý pás přes celou šířku na mobilu,
-   na větších displejích zaoblený blok v kontejneru */
+/* Hlavička (úvod kvízu, detail země): tmavý pás přes celou šířku na mobilu,
+   na větších displejích blok v kontejneru */
 .hero {
   position: relative;
   display: grid;
@@ -611,7 +596,7 @@ a.card-main:hover .card-title { text-decoration: underline; }
 .hero .back { color: rgb(255 255 255 / 0.8); }
 .hero .back:hover { color: #fff; background: rgb(255 255 255 / 0.12); }
 @media (min-width: 600px) {
-  .hero { margin: 0; padding: var(--space-6); border-radius: calc(var(--radius) + 8px); }
+  .hero { margin: 0; padding: var(--space-6); }
 }
 @media (min-width: 960px) {
   .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; padding: var(--space-7); }
@@ -633,7 +618,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   width: 100%;
   aspect-ratio: 3 / 2;
   object-fit: cover;
-  border-radius: 6px;
   background: rgb(255 255 255 / 0.12);
   box-shadow: 0 6px 16px rgb(0 0 0 / 0.28);
 }
@@ -650,7 +634,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   padding: var(--space-5);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
 
@@ -660,7 +643,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   place-items: center;
   padding: var(--space-5);
   background: var(--surface);
-  border-radius: var(--radius);
 }
 .question-flag .flag-big { width: min(280px, 100%); box-shadow: var(--shadow), 0 0 0 1px var(--border); }
 
@@ -678,7 +660,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   text-align: center;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
 }
 @media (max-width: 959px), (hover: none) {
   .key-hint { display: none; }
@@ -702,7 +683,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   aspect-ratio: 1;
   margin-inline: auto;
   background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--border) 0);
-  border-radius: 50%;
 }
 .ring-inner {
   display: grid;
@@ -711,8 +691,9 @@ a.card-main:hover .card-title { text-decoration: underline; }
   aspect-ratio: 1;
   text-align: center;
   background: var(--surface);
-  border-radius: 50%;
 }
+/* Kruhový graf je jediný kulatý prvek – jinak má aplikace ostré hrany */
+.ring, .ring-inner { border-radius: 50%; }
 .ring-inner strong, .ring-inner span { display: block; }
 .ring-inner strong { font-size: 36px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .ring-inner span { font-size: 14px; color: var(--muted); }
@@ -721,8 +702,8 @@ a.card-main:hover .card-title { text-decoration: underline; }
 /* Vodorovné pruhy (úspěšnost podle typu, pořadí ve světě) */
 .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
 .bar-head { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 15px; font-variant-numeric: tabular-nums; }
-.bar { height: 10px; margin-top: var(--space-2); background: var(--surface); border-radius: 999px; overflow: hidden; }
-.bar span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.bar { height: 10px; margin-top: var(--space-2); background: var(--surface); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent); }
 
 /* Přehled zemí jako mřížka karet s vlajkou */
 .country-grid {
@@ -741,7 +722,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   text-decoration: none;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   transition: transform 0.12s, box-shadow 0.12s;
 }
 .tile:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
@@ -762,7 +742,7 @@ a.card-main:hover .card-title { text-decoration: underline; }
 
 /* Velké údaje v detailu země */
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
-.figure { padding: var(--space-4); background: var(--surface); border-radius: var(--radius); }
+.figure { padding: var(--space-4); background: var(--surface); }
 .figure-label { font-size: 14px; color: var(--muted); }
 .figure-value { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .figure .bar { background: var(--border); }
@@ -772,7 +752,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   width: min(320px, 100%);
   aspect-ratio: 3 / 2;
   object-fit: cover;
-  border-radius: var(--radius-sm);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
   background: rgb(255 255 255 / 0.12);
 }
@@ -785,7 +764,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   font-weight: 600;
   color: #fff;
   background: rgb(255 255 255 / 0.16);
-  border-radius: 999px;
 }
 .row-wrap { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip svg.lucide { width: 15px; height: 15px; }

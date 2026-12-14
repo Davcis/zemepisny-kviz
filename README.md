@@ -113,13 +113,15 @@ sw.js             service worker pro spuštění bez internetu
 - Adresy vlajek se skládají jen z ověřeného dvoupísmenného kódu země (`a–z`).
 
 **Vzhled:**
-- Bílý podklad, modrá jako moře na mapách, písmo [Figtree](https://fonts.google.com/specimen/Figtree)
-  z Google Fonts. Bez internetu se použije systémové písmo.
+- Bílý podklad, černá pro tlačítka a výběr, hlavička s přechodem z tmavě šedé do černé.
+- Ostré hrany bez zaoblení. Kulatý je jen graf se skóre.
+- Písmo [Figtree](https://fonts.google.com/specimen/Figtree) z Google Fonts. Bez internetu se použije systémové písmo.
 - Úvodní hlavička má mozaiku 20 náhodných vlajek. Přehled zemí je mřížka karet s vlajkami.
 - Konec kvízu ukazuje skóre v kruhovém grafu (`conic-gradient`). Úspěšnost podle typu otázky
   a pořadí země ve světě jsou vodorovné pruhy.
-- Tmavý režim se zapne podle nastavení systému (`prefers-color-scheme`). Všechny barvy jsou
-  v CSS proměnných, takže tmavý režim jen mění jejich hodnoty.
+- Tmavý režim se zapne podle nastavení systému (`prefers-color-scheme`). Barvy se v něm obrátí:
+  tlačítka jsou bílá na černém. Všechny barvy jsou v CSS proměnných, takže tmavý režim jen mění
+  jejich hodnoty.
 - V kvízu jde odpovídat klávesami A–D nebo 1–4 a Enter přejde na další otázku.
 - Při zapnutém „omezit pohyb“ (`prefers-reduced-motion`) se vypnou animace.
 

@@ -2,7 +2,7 @@
 // Data z API (země a ukazatele) sem nepatří – ta si aplikace ukládá sama do localStorage.
 // Navíc ukládá písmo a zobrazené vlajky, aby byly vidět i offline.
 
-const CACHE = 'zk-v2'; // při změně seznamu souborů zvýšit verzi, staré cache se smažou
+const CACHE = 'zk-v3'; // při změně seznamu souborů zvýšit verzi, staré cache se smažou
 const FLAGS_CACHE = 'zk-flags'; // vlajky se nemění, cache se při nové verzi nemaže
 const FONTS_CACHE = 'zk-fonts'; // písmo z Google Fonts
 
