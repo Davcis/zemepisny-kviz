@@ -85,7 +85,7 @@ Ikony: [Lucide](https://lucide.dev) (pevná verze 0.469.0 z CDN unpkg).
   Proto má požadavek limit 45 s.
 
 **Service worker** (`sw.js`):
-- Uloží soubory aplikace a knihovnu ikon. Díky tomu se aplikace spustí i bez internetu
+- Uloží soubory aplikace, knihovnu ikon a písmo. Díky tomu se aplikace spustí i bez internetu
   a kvíz jde hrát z uložených dat.
 - Soubory aplikace načítá nejdřív ze sítě, aby byla vždy aktuální verze, a teprve offline z cache.
 - Ukládá vlajky, které už se zobrazily (cache `zk-flags`). Vlajky se načítají s CORS
@@ -111,6 +111,17 @@ sw.js             service worker pro spuštění bez internetu
 - Vstupy uživatele i data z API se vkládají jako text (`textContent`, textové uzly),
   nikdy přes `innerHTML`.
 - Adresy vlajek se skládají jen z ověřeného dvoupísmenného kódu země (`a–z`).
+
+**Vzhled:**
+- Bílý podklad, modrá jako moře na mapách, písmo [Figtree](https://fonts.google.com/specimen/Figtree)
+  z Google Fonts. Bez internetu se použije systémové písmo.
+- Úvodní hlavička má mozaiku 20 náhodných vlajek. Přehled zemí je mřížka karet s vlajkami.
+- Konec kvízu ukazuje skóre v kruhovém grafu (`conic-gradient`). Úspěšnost podle typu otázky
+  a pořadí země ve světě jsou vodorovné pruhy.
+- Tmavý režim se zapne podle nastavení systému (`prefers-color-scheme`). Všechny barvy jsou
+  v CSS proměnných, takže tmavý režim jen mění jejich hodnoty.
+- V kvízu jde odpovídat klávesami A–D nebo 1–4 a Enter přejde na další otázku.
+- Při zapnutém „omezit pohyb“ (`prefers-reduced-motion`) se vypnou animace.
 
 **Responzivita:**
 - Na mobilu je obsah v jednom sloupci se spodní navigací a možnosti odpovědí jsou pod sebou.

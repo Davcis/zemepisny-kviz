@@ -7,7 +7,7 @@ import {
 } from './storage.js';
 import {
   REGIONS, INCOME, INDICATORS, TYPES, MODES, AREAS, QUESTION_COUNTS,
-  createQuestions, createResult, computeStats, percent, describeSettings, formatValue, filterCountries,
+  createQuestions, createResult, computeStats, percent, describeSettings, formatValue, filterCountries, shuffle,
 } from './quiz.js';
 
 const view = document.getElementById('view');
@@ -17,6 +17,9 @@ const DATA_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
 // Rozehraný kvíz (jen v paměti – po zavření stránky se zahodí)
 let game = null;
+
+// Ovládání klávesnicí pro právě zobrazenou otázku (null = klávesy nic nedělají)
+let keyHandler = null;
 
 // Číslo aktuálního vykreslení. Když uživatel mezitím přejde jinam,
 // pozdě dorazivší data z API už obrazovku nepřepíšou.
@@ -189,14 +192,29 @@ async function renderQuiz() {
   }
   const token = renderToken;
   const body = el('div', {});
+  const wall = el('div', { class: 'flag-wall', 'aria-hidden': 'true' }); // vlajky doplníme po načtení dat
+  const figures = el('div', { class: 'hero-figures' });
   fill(view, el('div', { class: 'stack stack-lg' },
-    pageHeader('Zeměpisný kvíz',
-      'Poznáš vlajky? Víš, která země je větší nebo bohatší? Otázky vznikají z aktuálních dat Světové banky.'),
+    el('section', { class: 'hero' },
+      el('div', { class: 'stack' },
+        el('h1', {}, 'Zeměpisný kvíz'),
+        el('p', { class: 'hero-lead' },
+          'Poznáš vlajky? Víš, která země je větší nebo bohatší? Otázky vznikají z aktuálních dat Světové banky.'),
+        figures),
+      wall),
     body));
 
   const result = await countriesOrError(body, token, renderQuiz);
   if (!result) return;
   const { entry, error } = result;
+
+  // Mozaika z 20 náhodných vlajek (desktop 5 × 4, mobil ukáže 12) a hlavní čísla v hlavičce
+  const best = computeStats(getHistory()).best;
+  fill(wall, shuffle(entry.countries).slice(0, 20).map((c) => flagImage(c, 80, 'wall-flag')));
+  const figure = (value, label) => el('div', { class: 'hero-figure' }, el('strong', {}, value), el('span', {}, label));
+  fill(figures,
+    figure(String(entry.countries.length), 'zemí a území'),
+    figure(best ? `${percent(best.score, best.total)} %` : '–', 'tvůj rekord'));
 
   // Uložené nastavení ověříme – neplatné hodnoty nahradíme výchozími
   const saved = getSettings();
@@ -225,9 +243,8 @@ async function renderQuiz() {
   });
 
   // Na desktopu nastavení vlevo (7/12) a informace vpravo (5/12)
-  const best = computeStats(getHistory()).best;
   fill(body, el('div', { class: 'grid' },
-    el('section', { class: 'col-lg-7 stack' }, el('h2', {}, 'Nastavení'), form),
+    el('section', { class: 'col-lg-7 sheet stack' }, el('h2', {}, 'Nastavení'), form),
     el('section', { class: 'col-lg-5 stack' },
       el('h2', {}, 'Jak to funguje'),
       el('ul', { class: 'surface-list' },
@@ -235,8 +252,6 @@ async function renderQuiz() {
         el('li', {}, el('span', {}, 'Čísla: obyvatelé, rozloha, HDP na obyvatele')),
         el('li', {}, el('span', {}, 'Po odpovědi uvidíš skutečné hodnoty')),
         el('li', {}, el('span', {}, 'Data se ukládají, kvíz jde hrát i offline'))),
-      best && el('p', { class: 'muted' },
-        `Tvůj nejlepší výsledek: ${best.score} / ${best.total} (${percent(best.score, best.total)} %)`),
       dataStatus(entry, error))));
 }
 
@@ -300,10 +315,23 @@ function renderQuestion() {
       el('section', { class: 'col-lg-7 stack' },
         el('p', { class: 'muted' }, TYPES[q.type]),
         el('h1', { class: 'question' }, q.text),
-        q.type === 'flag' && flagImage(q.subject, 240, 'flag-big'),
+        q.type === 'flag' && el('div', { class: 'question-flag' }, flagImage(q.subject, 280, 'flag-big')),
         el('div', { class: 'options' }, buttons),
+        el('p', { class: 'key-hint' }, 'Tip: odpovídej klávesami ', el('kbd', {}, 'A'), '–', el('kbd', {}, 'D'),
+          ', další otázka ', el('kbd', {}, 'Enter'), '.'),
         el('button', { class: 'btn btn-ghost btn-small self-start', type: 'button', onclick: quitGame }, icon('x'), 'Ukončit kvíz')),
       el('section', { class: 'col-lg-5' }, feedback))));
+
+  // Klávesy A–D nebo 1–4 vyberou odpověď, Enter přejde dál
+  keyHandler = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea')) return;
+    const key = e.key.toLowerCase();
+    const index = key.length === 1 ? Math.max('abcd'.indexOf(key), '1234'.indexOf(key)) : -1;
+    if (index >= 0 && buttons[index] && !buttons[index].disabled) {
+      e.preventDefault();
+      buttons[index].click();
+    }
+  };
 
   // Vlajku z další otázky stáhneme dopředu, ať se po kliknutí na "Další otázka" ukáže hned
   const upcoming = game.questions[game.index + 1];
@@ -323,6 +351,7 @@ function nextQuestion() {
 function quitGame() {
   if (game.answers.length > 0 && !confirm('Opravdu ukončit kvíz? Výsledek se neuloží.')) return;
   game = null;
+  keyHandler = null;
   renderQuiz();
 }
 
@@ -371,6 +400,7 @@ function countryCard(country) {
 /* ---------- Konec kvízu ---------- */
 
 function renderFinish() {
+  keyHandler = null;
   const previousBest = computeStats(getHistory()).best;
   const result = createResult(game.settings, game.answers);
   const saved = addResult(result);
@@ -389,9 +419,12 @@ function renderFinish() {
     pageHeader('Hotovo', describeSettings(settings)),
     el('div', { class: 'grid' },
       el('section', { class: 'col-lg-5 stack' },
-        el('div', { class: 'panel stack stack-sm' },
-          el('p', { class: 'big-score' }, `${result.score} / ${result.total}`),
-          el('p', {}, `${pct} % – ${verdict}`)),
+        el('div', { class: 'panel center stack' },
+          // Kruh se skóre: barevná část odpovídá procentům (CSS proměnná --p)
+          el('div', { class: 'ring', style: `--p: ${pct}`, role: 'img', 'aria-label': `${pct} % správně` },
+            el('div', { class: 'ring-inner' },
+              el('div', {}, el('strong', {}, `${result.score} / ${result.total}`), el('span', {}, `${pct} %`)))),
+          el('p', {}, verdict)),
         isRecord && result.score > 0 && stateBox('success', 'Nový osobní rekord!'),
         !saved && stateBox('error', 'Výsledek se nepodařilo uložit – úložiště prohlížeče je plné nebo zakázané.'),
         el('div', { class: 'stack stack-sm' },
@@ -463,13 +496,12 @@ async function renderCountries(force = false) {
       ? stateBox('empty', 'Žádná země neodpovídá hledání.')
       : el('div', { class: 'stack stack-sm' },
         el('p', { class: 'muted small' }, `Počet: ${rows.length}`),
-        el('ul', { class: 'list' }, rows.map((c) => el('li', {},
-          el('a', { class: 'card country-row', href: `#/zeme/${c.code}` },
-            flagImage(c, 48, 'flag-medium'),
-            el('span', { class: 'card-main' },
-              el('span', { class: 'card-title' }, c.name),
-              el('span', { class: 'card-sub' }, REGIONS[c.region])),
-            el('span', { class: 'card-side muted small' }, formatValue(valueKey, c[valueKey]))))))));
+        el('ul', { class: 'country-grid' }, rows.map((c) => el('li', {},
+          el('a', { class: 'tile', href: `#/zeme/${c.code}` },
+            flagImage(c, 200, 'tile-flag'),
+            el('span', { class: 'tile-body' },
+              el('span', { class: 'tile-name' }, c.name),
+              el('span', { class: 'tile-value' }, formatValue(valueKey, c[valueKey])))))))));
   }
 
   fill(body, el('div', { class: 'grid' },
@@ -496,39 +528,47 @@ async function renderCountries(force = false) {
 async function renderCountry(code) {
   const token = renderToken;
   const body = el('div', {});
-  fill(view, el('div', { class: 'stack' }, backLink(), body));
+  fill(view, el('div', { class: 'stack' }, body));
   const result = await countriesOrError(body, token, () => renderCountry(code));
   if (!result) return;
   const country = result.entry.countries.find((c) => c.code === code);
   if (!country) {
-    fill(body, stateBox('error', 'Tuhle zemi neznáme.'));
+    fill(body, el('div', { class: 'stack' }, backLink(), stateBox('error', 'Tuhle zemi neznáme.')));
     return;
   }
 
-  // Pořadí země ve světě podle každého ukazatele
-  const rankOf = (key) => {
+  // Pořadí země ve světě podle ukazatele; pruh ukazuje, kolik zemí je „pod ní“
+  const figure = (key) => {
     const sorted = result.entry.countries.filter((c) => c[key] != null).sort((a, b) => b[key] - a[key]);
     const index = sorted.indexOf(country);
-    return index >= 0 ? `${index + 1}. z ${sorted.length}` : '–';
+    const year = country[`${key}Year`];
+    return el('div', { class: 'figure' },
+      el('div', { class: 'figure-label' }, year ? `${INDICATORS[key].name} (${year})` : INDICATORS[key].name),
+      el('div', { class: 'figure-value' }, formatValue(key, country[key])),
+      index >= 0 && el('div', { class: 'bar', 'aria-hidden': 'true' },
+        el('span', { style: `width: ${((sorted.length - index) / sorted.length) * 100}%` })),
+      el('div', { class: 'figure-rank' }, index >= 0 ? `${index + 1}. místo ze ${sorted.length}` : 'Bez údaje'));
   };
   const mapUrl = country.lat != null && country.lon != null
     ? `https://www.openstreetmap.org/?mlat=${country.lat}&mlon=${country.lon}#map=5/${country.lat}/${country.lon}`
     : null;
 
   fill(body, el('div', { class: 'stack stack-lg' },
-    el('div', { class: 'country-head' },
-      flagImage(country, 96, 'flag-large'),
-      el('div', {},
-        el('h1', {}, country.name),
-        el('p', { class: 'muted' }, country.nameEn))),
-    el('div', { class: 'grid' },
-      el('section', { class: 'col-lg-7 stack' }, el('h2', {}, 'Údaje'), countryFacts(country)),
-      el('section', { class: 'col-lg-5 stack' },
-        el('h2', {}, 'Pořadí ve světě'),
-        el('ul', { class: 'surface-list' }, Object.entries(INDICATORS).map(([key, ind]) =>
-          el('li', {}, el('span', { class: 'muted' }, ind.name), el('span', {}, rankOf(key))))),
-        mapUrl && el('a', { class: 'link', href: mapUrl, target: '_blank', rel: 'noopener' },
-          'Hlavní město na mapě', icon('external-link'))))));
+    el('section', { class: 'hero' },
+      el('div', { class: 'stack' },
+        backLink(),
+        el('div', {},
+          el('h1', {}, country.name),
+          country.nameEn !== country.name && el('p', { class: 'hero-lead' }, country.nameEn)),
+        el('div', { class: 'row-wrap' },
+          el('span', { class: 'chip' }, icon('map-pin'), REGIONS[country.region]),
+          country.income && el('span', { class: 'chip' }, INCOME[country.income]))),
+      flagImage(country, 320, 'flag-hero')),
+    el('section', { class: 'stack' },
+      el('h2', {}, 'Údaje a pořadí ve světě'),
+      el('div', { class: 'figures' }, Object.keys(INDICATORS).map(figure)),
+      mapUrl && el('a', { class: 'link', href: mapUrl, target: '_blank', rel: 'noopener' },
+        'Hlavní město na mapě', icon('external-link')))));
 }
 
 function backLink() {
@@ -569,9 +609,12 @@ function renderResults() {
         el('button', { class: 'btn btn-ghost btn-small self-start', type: 'button', onclick: onClear }, icon('trash-2'), 'Smazat historii')),
       el('section', { class: 'col-lg-5 stack' },
         el('h2', {}, 'Úspěšnost podle typu otázky'),
-        el('ul', { class: 'surface-list' }, Object.entries(stats.byType).map(([key, s]) => el('li', {},
-          el('span', {}, TYPES[key]),
-          el('span', {}, s.total ? `${s.ok} / ${s.total} · ${percent(s.ok, s.total)} %` : '–')))),
+        // Pruh ukazuje procento správných odpovědí u daného typu otázky
+        el('ul', { class: 'bars' }, Object.entries(stats.byType).map(([key, s]) => el('li', {},
+          el('div', { class: 'bar-head' },
+            el('span', {}, TYPES[key]),
+            el('span', { class: 'muted' }, s.total ? `${s.ok} / ${s.total} · ${percent(s.ok, s.total)} %` : 'zatím bez odpovědí')),
+          el('div', { class: 'bar', 'aria-hidden': 'true' }, el('span', { style: `width: ${percent(s.ok, s.total)}%` }))))),
         el('h2', {}, 'Chyby k zopakování'),
         stats.mistakes.length === 0
           ? stateBox('empty', 'Zatím žádné chyby.')
@@ -615,6 +658,7 @@ function router() {
   }
   const params = hash.match(route.pattern).slice(1);
   renderToken += 1;
+  keyHandler = null; // klávesy kvízu platí jen na obrazovce s otázkou
   // Zvýraznění aktivní záložky v navigaci
   document.querySelectorAll('.tabbar a').forEach((a) => {
     if (a.dataset.tab === route.tab) a.setAttribute('aria-current', 'page');
@@ -633,6 +677,7 @@ function updateNetStatus() {
 }
 
 window.addEventListener('hashchange', router);
+document.addEventListener('keydown', (e) => keyHandler?.(e));
 window.addEventListener('online', updateNetStatus);
 window.addEventListener('offline', updateNetStatus);
 

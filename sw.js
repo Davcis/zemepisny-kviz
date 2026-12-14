@@ -1,9 +1,10 @@
 // Service worker: uloží soubory aplikace do cache, aby se spustila i bez internetu.
 // Data z API (země a ukazatele) sem nepatří – ta si aplikace ukládá sama do localStorage.
-// Navíc ukládá zobrazené vlajky, aby byly vidět i offline.
+// Navíc ukládá písmo a zobrazené vlajky, aby byly vidět i offline.
 
-const CACHE = 'zk-v1'; // při změně seznamu souborů zvýšit verzi, staré cache se smažou
+const CACHE = 'zk-v2'; // při změně seznamu souborů zvýšit verzi, staré cache se smažou
 const FLAGS_CACHE = 'zk-flags'; // vlajky se nemění, cache se při nové verzi nemaže
+const FONTS_CACHE = 'zk-fonts'; // písmo z Google Fonts
 
 // Relativní cesty – fungují na localhostu i na GitHub Pages v podsložce repozitáře
 const APP_FILES = [
@@ -32,7 +33,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    const keep = [CACHE, FLAGS_CACHE];
+    const keep = [CACHE, FLAGS_CACHE, FONTS_CACHE];
     await Promise.all(keys.filter((key) => !keep.includes(key)).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
@@ -46,6 +47,9 @@ self.addEventListener('fetch', (event) => {
   if (url.href === ICONS_URL) {
     // Ikony mají pevnou verzi, nemění se: nejdřív cache, pak síť
     event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
+  } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    // Písmo: nejdřív cache, aby se offline nezobrazilo jiné
+    event.respondWith(cacheFirst(request, FONTS_CACHE));
   } else if (url.hostname === 'flagcdn.com') {
     // Vlajky: nejdřív cache, jinak stáhnout a uložit
     event.respondWith(cacheFirst(request, FLAGS_CACHE));
