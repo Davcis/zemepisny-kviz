@@ -1,7 +1,7 @@
 // Service worker: uloží soubory aplikace do cache, aby se spustila i bez internetu.
-// Data z API (předpověď, kurty) sem nepatří – ta si aplikace ukládá sama do localStorage.
+// Data z API (vítězové, profily hráčů) sem nepatří – ta si aplikace ukládá sama do localStorage.
 
-const CACHE = 'dsdh-v2'; // při změně seznamu souborů zvýšit verzi, staré cache se smažou
+const CACHE = 'dsdh-v3'; // při změně seznamu souborů zvýšit verzi, staré cache se smažou
 
 // Relativní cesty – fungují na localhostu i na GitHub Pages v podsložce /da-se-dneska-hrat/
 const APP_FILES = [
@@ -11,7 +11,7 @@ const APP_FILES = [
   './js/app.js',
   './js/api.js',
   './js/storage.js',
-  './js/match.js',
+  './js/quiz.js',
 ];
 const ICONS_URL = 'https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js';
 

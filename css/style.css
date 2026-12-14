@@ -1,4 +1,4 @@
-/* Dá se dneska hrát? – styly
+/* Grand Slam kvíz – styly
    Čisté bílé UI, mobil na prvním místě.
 
    Rozvržení:
@@ -253,8 +253,6 @@ h2 { font-size: 18px; line-height: 1.3; letter-spacing: -0.01em; }
    Formuláře a tlačítka
    ========================================================= */
 
-.search { display: flex; gap: var(--space-2); }
-
 input, select {
   font: inherit;
   color: inherit;
@@ -305,6 +303,8 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
 .btn-ghost:not(:disabled):hover { background: var(--surface); }
 .btn-small { min-height: 36px; padding: var(--space-1) var(--space-3); font-size: 14px; }
 .btn-block { width: 100%; }
+/* Tlačítko ve stacku, které se nemá roztáhnout na celou šířku */
+.self-start { align-self: flex-start; }
 
 .icon-btn {
   display: inline-grid;
@@ -320,7 +320,7 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
 }
 .icon-btn:hover { background: var(--surface); color: var(--text); }
 
-/* Přepínač (segmenty) – venku / hala, výhra / prohra */
+/* Přepínač (segmenty) – kategorie, období, počet otázek */
 .segmented { display: flex; gap: var(--space-2); }
 .segmented label {
   flex: 1;
@@ -328,6 +328,8 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
   align-items: center;
   justify-content: center;
   min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  text-align: center;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -335,13 +337,6 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
 .segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
 .segmented label:has(input:checked) { color: #fff; background: var(--accent); border-color: var(--accent); }
 .segmented label:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
-
-/* Skóre po setech */
-.sets { display: grid; gap: var(--space-2); max-width: 360px; }
-.set-row { display: grid; grid-template-columns: 56px 1fr auto 1fr; align-items: center; gap: var(--space-2); }
-.set-row span { font-size: 14px; color: var(--muted); }
-.set-row input { text-align: center; }
-.sets + .btn { margin-top: var(--space-2); }
 
 .form-error { color: var(--bad); font-size: 14px; font-weight: 600; }
 
@@ -382,10 +377,7 @@ a.card-main:hover .card-title { text-decoration: underline; }
   border-radius: 999px;
   white-space: nowrap;
 }
-.tag-hraj { color: var(--good); background: var(--good-bg); }
 .tag-ujde { color: var(--ok); background: var(--ok-bg); }
-.tag-nehraj { color: var(--bad); background: var(--bad-bg); }
-.tag-hala { color: var(--info); background: var(--info-bg); font-weight: 600; }
 .tag-none { color: var(--muted); background: var(--surface); font-weight: 600; }
 .tag-win { color: var(--good); background: var(--good-bg); }
 .tag-loss { color: var(--bad); background: var(--bad-bg); }
@@ -414,130 +406,102 @@ a.card-main:hover .card-title { text-decoration: underline; }
 .stamp svg.lucide { width: 14px; height: 14px; }
 
 /* =========================================================
-   Detail místa
+   Kvíz
    ========================================================= */
 
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  align-self: flex-start;
-  margin-left: calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  color: var(--muted);
-  font-weight: 600;
-  text-decoration: none;
-  border-radius: var(--radius-sm);
-}
-.back:hover { color: var(--text); background: var(--surface); }
-
-.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
-
-.now { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.now-temp { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
-.now .tag { font-size: 15px; padding: 6px 14px; }
-
-/* Výběr dne: na mobilu vodorovně posuvné čipy, od tabletu 7 sloupců */
-.days {
+.quiz-head {
   display: flex;
-  gap: var(--space-2);
-  overflow-x: auto;
-  margin-inline: calc(-1 * var(--gutter));
-  padding: 2px var(--gutter) var(--space-1);
-  scrollbar-width: none;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
-.days::-webkit-scrollbar { display: none; }
 
+.progress { height: 6px; overflow: hidden; background: var(--surface); border-radius: 999px; }
+.progress span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.2s; }
+
+.question { font-size: clamp(22px, 1.2vw + 16px, 30px); }
+
+/* Možnosti odpovědí: na mobilu pod sebou, od tabletu ve dvou sloupcích */
+.options { display: grid; gap: var(--space-3); }
 @media (min-width: 600px) {
-  .days {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    overflow: visible;
-    margin-inline: 0;
-    padding: 0;
-  }
+  .options { grid-template-columns: 1fr 1fr; }
 }
 
-.day {
-  flex: 0 0 auto;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-width: 68px;
-  padding: var(--space-2);
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
   font: inherit;
+  font-weight: 600;
+  text-align: left;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-@media (min-width: 600px) {
-  .day { min-width: 0; }
+.option:not(:disabled):hover { background: var(--surface); border-color: var(--muted); }
+.option:disabled { cursor: default; }
+.option:disabled:not(.is-correct):not(.is-wrong) { color: var(--muted); }
+.option-key {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  font-size: 13px;
+  background: var(--surface);
+  border-radius: 999px;
 }
-.day:hover { border-color: var(--muted); }
-.day[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-.day-name { font-size: 14px; font-weight: 700; }
-.day-date { font-size: 12px; opacity: 0.75; }
-.dot { width: 8px; height: 8px; border-radius: 50%; }
-.dot-hraj { background: var(--good); }
-.dot-ujde { background: #d99a00; }
-.dot-nehraj { background: var(--bad); }
+.option.is-correct { color: var(--good); background: var(--good-bg); border-color: var(--good); }
+.option.is-wrong { color: var(--bad); background: var(--bad-bg); border-color: var(--bad); }
+.option.is-correct .option-key, .option.is-wrong .option-key { background: var(--bg); }
 
-/* Tabulka hodin */
-.hours { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-.hours th {
-  padding: 0 var(--space-1) var(--space-2);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  text-align: right;
-}
-.hours th:first-child, .hours th:nth-child(2) { text-align: left; }
-.hours td {
-  padding: var(--space-2) var(--space-1);
-  text-align: right;
-  white-space: nowrap;
-  border-top: 1px solid var(--border);
-}
-.hours td:first-child { text-align: left; font-weight: 600; }
-.hours td:nth-child(2) { text-align: left; }
-.hours tr.is-now td { background: var(--surface); }
-@media (min-width: 600px) {
-  .hours { font-size: 15px; }
-  .hours td, .hours th { padding-inline: var(--space-2); }
-}
+.state-success { color: var(--good); background: var(--good-bg); font-weight: 600; }
 
-/* =========================================================
-   Kurty
-   ========================================================= */
-
-.court-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  margin-top: 2px;
-  font-size: 14px;
-  color: var(--muted);
-}
-.court-meta span { display: inline-flex; align-items: center; gap: var(--space-1); }
-.court-meta svg.lucide { width: 15px; height: 15px; }
-.court-status { margin-top: var(--space-2); }
-
-.hint {
+/* Profil hráče z Wikipedie */
+.profile {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding: var(--space-4);
-  font-weight: 600;
-  color: var(--bad);
-  background: var(--bad-bg);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+.profile-photo {
+  width: 88px;
+  height: 112px;
+  flex-shrink: 0;
+  object-fit: cover;
+  object-position: top;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+}
+.profile-titles { align-self: flex-start; }
+.profile-text { font-size: 15px; }
+/* Na úzkém displeji fotka nad textem */
+@media (max-width: 420px) {
+  .profile { flex-direction: column; }
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  font-weight: 600;
+}
+.link svg.lucide { width: 15px; height: 15px; }
+
+.big-score { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 
 /* =========================================================
-   Deník
+   Šampioni a výsledky
    ========================================================= */
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
@@ -555,25 +519,18 @@ a.card-main:hover .card-title { text-decoration: underline; }
   font-variant-numeric: tabular-nums;
 }
 
-.score { margin-top: var(--space-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Řádek vítěze: rok | jméno | turnaj */
+.champions li { justify-content: flex-start; align-items: baseline; }
+.champions .year { width: 3.5em; flex-shrink: 0; font-weight: 700; }
+.champions .champion { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.champions .small { text-align: right; }
 
-/* Rozbalovací formulář pro nový zápas */
-.add-match { border: 1px solid var(--border); border-radius: var(--radius); }
-.add-match summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
+/* Žebříček s pořadím */
+.ranking { counter-reset: rank; }
+.ranking li span:first-child::before {
+  counter-increment: rank;
+  content: counter(rank) ".";
+  display: inline-block;
+  width: 2em;
+  color: var(--muted);
 }
-.add-match summary::-webkit-details-marker { display: none; }
-.add-match[open] summary { border-bottom: 1px solid var(--border); }
-.add-match form { padding: var(--space-4); }
-
-.match-card { align-items: flex-start; }
-.match-card .card-side { flex-direction: column; align-items: flex-end; }
-
-/* Uložené místo – vyplněná hvězdička */
-.is-saved svg.lucide { fill: #f2b400; stroke: #c99400; }
