@@ -1,9 +1,11 @@
 // Service worker: uloží soubory aplikace do cache, aby se spustila i bez internetu.
-// Data z API (vítězové, profily hráčů) sem nepatří – ta si aplikace ukládá sama do localStorage.
+// Data z API (země a ukazatele) sem nepatří – ta si aplikace ukládá sama do localStorage.
+// Navíc ukládá zobrazené vlajky, aby byly vidět i offline.
 
-const CACHE = 'dsdh-v3'; // při změně seznamu souborů zvýšit verzi, staré cache se smažou
+const CACHE = 'zk-v1'; // při změně seznamu souborů zvýšit verzi, staré cache se smažou
+const FLAGS_CACHE = 'zk-flags'; // vlajky se nemění, cache se při nové verzi nemaže
 
-// Relativní cesty – fungují na localhostu i na GitHub Pages v podsložce /da-se-dneska-hrat/
+// Relativní cesty – fungují na localhostu i na GitHub Pages v podsložce repozitáře
 const APP_FILES = [
   './',
   './index.html',
@@ -30,7 +32,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
+    const keep = [CACHE, FLAGS_CACHE];
+    await Promise.all(keys.filter((key) => !keep.includes(key)).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -43,12 +46,24 @@ self.addEventListener('fetch', (event) => {
   if (url.href === ICONS_URL) {
     // Ikony mají pevnou verzi, nemění se: nejdřív cache, pak síť
     event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
+  } else if (url.hostname === 'flagcdn.com') {
+    // Vlajky: nejdřív cache, jinak stáhnout a uložit
+    event.respondWith(cacheFirst(request, FLAGS_CACHE));
   } else if (url.origin === self.location.origin) {
     // Soubory aplikace: nejdřív síť (vždy nejnovější verze), offline z cache
     event.respondWith(networkFirst(request));
   }
   // Ostatní požadavky (REST API) service worker nechává být
 });
+
+async function cacheFirst(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) cache.put(request, response.clone());
+  return response;
+}
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);

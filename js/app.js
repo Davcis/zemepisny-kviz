@@ -1,19 +1,18 @@
 // Hlavní soubor aplikace: směrování mezi obrazovkami a vykreslování.
 // Veškerý text (vstupy uživatele i data z API) se vkládá jako text, nikdy jako HTML.
 
-import { fetchChampionRows, fetchPlayerSummary } from './api.js';
+import { fetchCountries } from './api.js';
 import {
-  getCachedChampions, saveChampions, getCachedProfile, saveProfile,
-  getSettings, saveSettings, getHistory, addResult, clearHistory,
+  getCachedCountries, saveCountries, getSettings, saveSettings, getHistory, addResult, clearHistory,
 } from './storage.js';
 import {
-  TOURNAMENTS, CATEGORIES, PERIODS, CATEGORY_CHOICES, QUESTION_COUNTS,
-  cleanChampions, createQuestions, createResult, computeStats, percent, describeSettings, topPlayers,
+  REGIONS, INCOME, INDICATORS, TYPES, MODES, AREAS, QUESTION_COUNTS,
+  createQuestions, createResult, computeStats, percent, describeSettings, formatValue, filterCountries,
 } from './quiz.js';
 
 const view = document.getElementById('view');
 
-// Seznam vítězů se mění jen po grandslamu, stačí ho stahovat jednou týdně
+// Údaje Světové banky se mění jednou ročně, stačí je stahovat jednou týdně
 const DATA_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
 // Rozehraný kvíz (jen v paměti – po zavření stránky se zahodí)
@@ -38,13 +37,6 @@ function formatStamp(timestamp) {
 // Řádek "Staženo 10. 12. 14:05" pod nadpisem
 function stampLine(text, timestamp) {
   return el('p', { class: 'stamp' }, icon('clock'), `${text} ${formatStamp(timestamp)}`);
-}
-
-// "1 titul", "3 tituly", "7 titulů"
-function titlesText(n) {
-  if (n === 1) return '1 titul';
-  if (n >= 2 && n <= 4) return `${n} tituly`;
-  return `${n} titulů`;
 }
 
 /* =========================================================
@@ -107,53 +99,80 @@ function segmented(name, legend, choices, selected) {
         text))));
 }
 
+// Výběr ze seznamu (<select>) s popiskem
+function selectField(name, label, choices, selected, onchange) {
+  const select = el('select', { name, onchange },
+    Object.entries(choices).map(([value, text]) => el('option', { value }, text)));
+  select.value = selected;
+  return el('div', { class: 'field' }, el('label', {}, label, select));
+}
+
+// Obrázek vlajky z flagcdn.com. Kód země je ověřený (2 písmena a–z) v buildCountries().
+// width = šířka v CSS pixelech; pro ostré displeje se nabídne i dvojnásobná velikost.
+function flagImage(country, width, className) {
+  const sizes = [20, 40, 80, 160, 320, 640]; // šířky, které flagcdn nabízí
+  const size1 = sizes.find((s) => s >= width) || 640;
+  const size2 = sizes.find((s) => s >= width * 2) || 640;
+  return el('img', {
+    class: className,
+    src: `https://flagcdn.com/w${size1}/${country.iso2}.png`,
+    srcset: `https://flagcdn.com/w${size2}/${country.iso2}.png 2x`,
+    alt: className === 'flag-big' ? 'Vlajka' : '', // název země je hned vedle, u kvízu ho prozradit nesmíme
+    loading: className === 'flag-big' ? 'eager' : 'lazy', // vlajka v otázce hned, ostatní až při posunu
+    crossorigin: 'anonymous', // flagcdn povoluje CORS; service worker si pak vlajku může uložit pro offline
+    onerror: (e) => e.target.classList.add('flag-missing'), // offline – místo vlajky šedý obdélník
+  });
+}
+
 /* =========================================================
-   Data: vítězové grandslamů z Wikidat s offline kopií
+   Data: země ze Světové banky s offline kopií
    ========================================================= */
 
-let loadingChampions = null; // probíhající stahování (ať se nespustí dvakrát)
+let loadingCountries = null; // probíhající stahování (ať se nespustí dvakrát)
 
-// Vrátí { entry, error }. entry = { fetchedAt, champions } nebo null.
+// Vrátí { entry, error }. entry = { fetchedAt, countries } nebo null.
 // Čerstvá uložená data se použijí hned; jinak se stáhnou a při chybě
 // (nebo offline) se použije starší uložená kopie, pokud existuje.
-function loadChampions(force = false) {
-  const cached = getCachedChampions();
+function loadCountries(force = false) {
+  const cached = getCachedCountries();
   if (cached && !force && Date.now() - cached.fetchedAt < DATA_MAX_AGE) {
     return Promise.resolve({ entry: cached, error: null });
   }
   if (!navigator.onLine) return Promise.resolve({ entry: cached, error: 'Jsi offline.' });
-  if (!loadingChampions) {
-    loadingChampions = (async () => {
+  if (!loadingCountries) {
+    loadingCountries = (async () => {
       try {
-        const champions = cleanChampions(await fetchChampionRows());
-        if (champions.length < 100) throw new Error('Wikidata vrátila neúplná data.');
-        return { entry: saveChampions(champions), error: null };
+        const countries = await fetchCountries();
+        if (countries.length < 100) throw new Error('Server vrátil neúplná data.');
+        return { entry: saveCountries(countries), error: null };
       } catch (err) {
         return { entry: cached, error: err.message };
       } finally {
-        loadingChampions = null;
+        loadingCountries = null;
       }
     })();
   }
-  return loadingChampions;
+  return loadingCountries;
 }
 
 // Informace o stáří dat a případné chybě při aktualizaci
 function dataStatus(entry, error) {
   return el('div', { class: 'stack stack-sm' },
     error && stateBox('info', `Data se nepodařilo aktualizovat (${error}). Používám uloženou verzi.`),
-    stampLine(`${entry.champions.length} vítězů z Wikidat, staženo`, entry.fetchedAt));
+    stampLine(`${entry.countries.length} zemí ze Světové banky, staženo`, entry.fetchedAt));
 }
 
-// Společné načtení dat pro obrazovky Kvíz a Šampioni. Vrací null, když data nejsou.
-async function championsOrError(target, token, retry) {
-  fill(target, stateBox('loading', 'Stahuji seznam vítězů z Wikidat… může to trvat až 15 sekund.'));
-  const result = await loadChampions();
+// Společné načtení dat pro všechny obrazovky, které je potřebují.
+// Ukáže načítání, při chybě hlášku s tlačítkem "Zkusit znovu". Vrací null, když data nejsou.
+async function countriesOrError(target, token, retry, force = false) {
+  fill(target, stateBox('loading', 'Stahuji data o zemích ze Světové banky…'));
+  const result = await loadCountries(force);
   if (token !== renderToken) return null; // uživatel mezitím odešel na jinou obrazovku
   if (!result.entry) {
     fill(target,
-      stateBox('error', `Seznam vítězů se nepodařilo stáhnout: ${result.error}`),
-      el('button', { class: 'btn btn-ghost', type: 'button', onclick: retry }, icon('refresh-cw'), 'Zkusit znovu'));
+      stateBox('error', `Data o zemích se nepodařilo stáhnout: ${result.error}`),
+      el('button', { class: 'btn btn-ghost self-start', type: 'button', onclick: () => retry() },
+        icon('refresh-cw'), 'Zkusit znovu'));
     return null;
   }
   return result;
@@ -171,25 +190,25 @@ async function renderQuiz() {
   const token = renderToken;
   const body = el('div', {});
   fill(view, el('div', { class: 'stack stack-lg' },
-    pageHeader('Grand Slam kvíz',
-      'Hádej vítěze dvouher na Australian Open, Roland Garros, Wimbledonu a US Open. Otázky vznikají z dat Wikidat.'),
+    pageHeader('Zeměpisný kvíz',
+      'Poznáš vlajky? Víš, která země je větší nebo bohatší? Otázky vznikají z aktuálních dat Světové banky.'),
     body));
 
-  const result = await championsOrError(body, token, renderQuiz);
+  const result = await countriesOrError(body, token, renderQuiz);
   if (!result) return;
   const { entry, error } = result;
 
   // Uložené nastavení ověříme – neplatné hodnoty nahradíme výchozími
   const saved = getSettings();
   const settings = {
-    category: saved.category in CATEGORY_CHOICES ? saved.category : 'both',
-    period: saved.period in PERIODS ? saved.period : 'modern',
+    mode: saved.mode in MODES ? saved.mode : 'mix',
+    area: saved.area in AREAS ? saved.area : 'world',
     count: QUESTION_COUNTS.includes(saved.count) ? saved.count : 10,
   };
   const formError = el('p', { class: 'form-error', role: 'alert', hidden: true });
   const form = el('form', { class: 'stack' },
-    segmented('category', 'Kategorie', CATEGORY_CHOICES, settings.category),
-    segmented('period', 'Období', Object.fromEntries(Object.entries(PERIODS).map(([k, p]) => [k, p.name])), settings.period),
+    segmented('mode', 'Otázky', Object.fromEntries(Object.entries(MODES).map(([k, m]) => [k, m.name])), settings.mode),
+    selectField('area', 'Oblast', Object.fromEntries(Object.entries(AREAS).map(([k, a]) => [k, a.name])), settings.area),
     segmented('count', 'Počet otázek', Object.fromEntries(QUESTION_COUNTS.map((n) => [n, String(n)])), settings.count),
     formError,
     el('button', { class: 'btn btn-block', type: 'submit' }, icon('play'), 'Začít kvíz'));
@@ -197,24 +216,24 @@ async function renderQuiz() {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = form.elements;
-    const chosen = { category: f.category.value, period: f.period.value, count: Number(f.count.value) };
+    const chosen = { mode: f.mode.value, area: f.area.value, count: Number(f.count.value) };
     saveSettings(chosen);
-    if (!startGame(chosen, entry.champions)) {
-      formError.textContent = 'Pro tohle nastavení není dost dat. Zkus delší období.';
+    if (!startGame(chosen, entry.countries)) {
+      formError.textContent = 'Pro tohle nastavení se nepodařilo vytvořit otázky. Zkus jinou oblast.';
       formError.hidden = false;
     }
   });
 
   // Na desktopu nastavení vlevo (7/12) a informace vpravo (5/12)
-  const history = getHistory();
-  const best = computeStats(history).best;
+  const best = computeStats(getHistory()).best;
   fill(body, el('div', { class: 'grid' },
     el('section', { class: 'col-lg-7 stack' }, el('h2', {}, 'Nastavení'), form),
     el('section', { class: 'col-lg-5 stack' },
       el('h2', {}, 'Jak to funguje'),
       el('ul', { class: 'surface-list' },
-        el('li', {}, el('span', {}, 'Otázky: kdo vyhrál, ve kterém roce, který turnaj')),
-        el('li', {}, el('span', {}, 'Po odpovědi uvidíš profil hráče z Wikipedie')),
+        el('li', {}, el('span', {}, 'Vlajky: které zemi patří?')),
+        el('li', {}, el('span', {}, 'Čísla: obyvatelé, rozloha, HDP na obyvatele')),
+        el('li', {}, el('span', {}, 'Po odpovědi uvidíš skutečné hodnoty')),
         el('li', {}, el('span', {}, 'Data se ukládají, kvíz jde hrát i offline'))),
       best && el('p', { class: 'muted' },
         `Tvůj nejlepší výsledek: ${best.score} / ${best.total} (${percent(best.score, best.total)} %)`),
@@ -222,10 +241,10 @@ async function renderQuiz() {
 }
 
 // Vytvoří otázky a spustí kvíz. Vrací false, když se nepodařilo vytvořit žádnou otázku.
-function startGame(settings, champions) {
-  const questions = createQuestions(champions, settings, settings.count);
+function startGame(settings, countries) {
+  const questions = createQuestions(countries, settings, settings.count);
   if (questions.length === 0) return false;
-  game = { settings, champions, questions, index: 0, answers: [] };
+  game = { settings, countries, questions, index: 0, answers: [] };
   renderQuestion();
   return true;
 }
@@ -252,15 +271,18 @@ function renderQuestion() {
       else if (i === chosen) button.classList.add('is-wrong');
     });
     game.answers.push({
-      text: q.text, note: q.note, t: q.record.t, correct: q.options[q.answer], chosen: q.options[chosen], ok,
+      type: q.type,
+      text: q.text,
+      iso2: q.type === 'flag' ? q.subject.iso2 : null, // u chyb pak ukážeme i vlajku
+      correct: q.options[q.answer],
+      chosen: q.options[chosen],
+      ok,
     });
     const last = game.index === total - 1;
     const next = el('button', { class: 'btn btn-block', type: 'button', onclick: nextQuestion },
       last ? 'Zobrazit výsledek' : 'Další otázka', icon('arrow-right'));
-    const profile = el('div', {});
     const verdict = ok ? stateBox('success', 'Správně!') : stateBox('error', `Špatně. Správná odpověď: ${q.options[q.answer]}`);
-    fill(feedback, verdict, profile, next);
-    renderProfile(q.record, profile);
+    fill(feedback, verdict, q.ranked ? rankingCard(q) : countryCard(q.subject), next);
     // Na mobilu je vyhodnocení pod možnostmi – posuneme ho do zorného pole
     verdict.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     next.focus({ preventScroll: true });
@@ -276,11 +298,16 @@ function renderQuestion() {
       el('span', { style: `width: ${(game.index / total) * 100}%` }))),
     el('div', { class: 'grid' },
       el('section', { class: 'col-lg-7 stack' },
-        el('p', { class: 'muted' }, q.note),
+        el('p', { class: 'muted' }, TYPES[q.type]),
         el('h1', { class: 'question' }, q.text),
+        q.type === 'flag' && flagImage(q.subject, 240, 'flag-big'),
         el('div', { class: 'options' }, buttons),
         el('button', { class: 'btn btn-ghost btn-small self-start', type: 'button', onclick: quitGame }, icon('x'), 'Ukončit kvíz')),
       el('section', { class: 'col-lg-5' }, feedback))));
+
+  // Vlajku z další otázky stáhneme dopředu, ať se po kliknutí na "Další otázka" ukáže hned
+  const upcoming = game.questions[game.index + 1];
+  if (upcoming?.type === 'flag') flagImage(upcoming.subject, 240, 'flag-big');
 }
 
 function nextQuestion() {
@@ -299,48 +326,46 @@ function quitGame() {
   renderQuiz();
 }
 
-/* ---------- Profil hráče z Wikipedie ---------- */
-
-async function renderProfile(record, target) {
-  const titles = game.champions.filter((r) => r.id === record.id).length;
-  const cached = getCachedProfile(record.id);
-  if (cached) {
-    fill(target, profileCard(record, cached, titles));
-    return;
-  }
-  if (!navigator.onLine) {
-    fill(target, stateBox('info', 'Profil hráče se načte po připojení k internetu.'));
-    return;
-  }
-  fill(target, stateBox('loading', 'Načítám profil z Wikipedie…'));
-  try {
-    const profile = await fetchPlayerSummary(record.cs, record.en);
-    saveProfile(record.id, profile);
-    fill(target, profileCard(record, profile, titles));
-  } catch (err) {
-    fill(target, el('div', { class: 'stack stack-sm' },
-      stateBox('error', `Profil se nepodařilo načíst: ${err.message}`),
-      el('button', {
-        class: 'btn btn-ghost btn-small self-start', type: 'button', onclick: () => renderProfile(record, target),
-      }, icon('refresh-cw'), 'Zkusit znovu')));
-  }
+// Po porovnávací otázce: všechny 4 země seřazené podle hodnoty
+function rankingCard(q) {
+  const winner = q.ranked[0];
+  return el('article', { class: 'panel stack stack-sm' },
+    el('h2', {}, INDICATORS[q.type].name),
+    el('ol', { class: 'surface-list ranking' }, q.ranked.map((c) => el('li', { class: c === winner ? 'is-winner' : null },
+      el('span', { class: 'country-name' }, flagImage(c, 24, 'flag-small'), c.name),
+      el('span', {}, formatValue(q.type, c[q.type]))))),
+    el('p', { class: 'muted small' }, `Údaje ${yearsOf(q.ranked, q.type)}, zdroj: Světová banka.`));
 }
 
-function profileCard(record, profile, titles) {
-  return el('article', { class: 'profile' },
-    profile.image && el('img', {
-      class: 'profile-photo', src: profile.image, alt: record.name, loading: 'lazy',
-      onerror: (e) => e.target.remove(), // offline nebo chyba obrázku – karta zůstane bez fotky
-    }),
-    el('div', { class: 'stack stack-sm' },
+// Roky, za které jsou údaje (u různých zemí se mohou lišit): "za rok 2024" nebo "za roky 2023–2025"
+function yearsOf(countries, type) {
+  const years = countries.map((c) => c[`${type}Year`]).filter(Boolean);
+  const min = Math.min(...years);
+  const max = Math.max(...years);
+  return min === max ? `za rok ${min}` : `za roky ${min}–${max}`;
+}
+
+/* ---------- Karta země ---------- */
+
+function countryFacts(country) {
+  const row = (label, value) => el('li', {}, el('span', { class: 'muted' }, label), el('span', {}, value));
+  return el('ul', { class: 'surface-list' },
+    row('Část světa', REGIONS[country.region]),
+    Object.entries(INDICATORS).map(([key, ind]) => row(
+      country[`${key}Year`] ? `${ind.name} (${country[`${key}Year`]})` : ind.name,
+      formatValue(key, country[key]))),
+    row('Příjmová skupina', INCOME[country.income] || 'nezařazeno'));
+}
+
+function countryCard(country) {
+  return el('article', { class: 'panel stack' },
+    el('div', { class: 'country-head' },
+      flagImage(country, 64, 'flag-medium'),
       el('div', {},
-        el('h2', {}, record.name),
-        profile.description && el('p', { class: 'card-sub' }, profile.description)),
-      el('p', { class: 'tag tag-none profile-titles' }, icon('trophy'), `Grandslamy ve dvouhře: ${titlesText(titles)}`),
-      profile.extract && el('p', { class: 'profile-text' }, profile.extract),
-      profile.url && el('a', { class: 'link', href: profile.url, target: '_blank', rel: 'noopener' },
-        profile.lang === 'cs' ? 'Celý článek na Wikipedii' : 'Celý článek na anglické Wikipedii',
-        icon('external-link'))));
+        el('h2', {}, country.name),
+        country.nameEn !== country.name && el('p', { class: 'card-sub' }, country.nameEn))),
+    countryFacts(country),
+    el('a', { class: 'link', href: `#/zeme/${country.code}` }, 'Detail země', icon('arrow-right')));
 }
 
 /* ---------- Konec kvízu ---------- */
@@ -349,15 +374,15 @@ function renderFinish() {
   const previousBest = computeStats(getHistory()).best;
   const result = createResult(game.settings, game.answers);
   const saved = addResult(result);
-  const { settings, champions } = game;
+  const { settings, countries } = game;
   game = null;
 
   const pct = percent(result.score, result.total);
   const isRecord = !previousBest || pct > percent(previousBest.score, previousBest.total);
   const verdict = pct === 100 ? 'Perfektní, všechno správně!'
-    : pct >= 70 ? 'Výborně, grandslamy znáš.'
-      : pct >= 40 ? 'Slušné, ještě je co dohánět.'
-        : 'Tohle chce ještě trénink.';
+    : pct >= 70 ? 'Výborně, svět znáš.'
+      : pct >= 40 ? 'Slušné, ještě je co objevovat.'
+        : 'Tohle chce ještě cestovat.';
   const mistakes = result.answers.filter((a) => !a.ok);
 
   fill(view, el('div', { class: 'stack stack-lg' },
@@ -372,7 +397,7 @@ function renderFinish() {
         el('div', { class: 'stack stack-sm' },
           el('button', {
             class: 'btn btn-block', type: 'button',
-            onclick: () => { if (!startGame(settings, champions)) renderQuiz(); },
+            onclick: () => { if (!startGame(settings, countries)) renderQuiz(); },
           }, icon('rotate-ccw'), 'Hrát znovu'),
           el('a', { class: 'btn btn-ghost btn-block', href: '#/vysledky' }, icon('chart-column'), 'Všechny výsledky'))),
       el('section', { class: 'col-lg-7 stack' },
@@ -384,53 +409,39 @@ function renderFinish() {
 
 function mistakeCard(answer) {
   return el('li', { class: 'card' },
+    /^[a-z]{2}$/.test(answer.iso2 || '') && flagImage(answer, 48, 'flag-medium'),
     el('div', { class: 'card-main' },
       el('p', { class: 'card-title' }, answer.text),
       el('p', { class: 'card-sub' }, `Správně: ${answer.correct} · Tvoje odpověď: ${answer.chosen}`)));
 }
 
 /* =========================================================
-   Obrazovka 2: Šampioni
+   Obrazovka 2: Země (přehled všech zemí)
    ========================================================= */
 
 // Filtry si pamatujeme, dokud je stránka otevřená
-const browse = { tournament: 'all', category: 'M', query: '' };
+const browse = { area: 'world', sort: 'name', query: '' };
+const SORTS = { name: 'Podle názvu', pop: 'Nejvíc obyvatel', area: 'Největší rozloha', gdp: 'Nejvyšší HDP na obyvatele' };
 
-// Porovnání bez ohledu na velikost písmen a diakritiku ("djokovic" najde "Djoković")
+// Porovnání bez ohledu na velikost písmen a diakritiku ("cesko" najde "Česko")
 function normalize(text) {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-async function renderChampions(force = false) {
+async function renderCountries(force = false) {
   const token = renderToken;
   const body = el('div', {});
   fill(view, el('div', { class: 'stack stack-lg' },
-    pageHeader('Šampioni', 'Vítězové dvouher na grandslamech od prvního Wimbledonu v roce 1877.'),
+    pageHeader('Země', 'Všechny státy a území, pro které Světová banka zveřejňuje údaje.'),
     body));
 
-  if (force === true) {
-    const forced = await loadChampions(true); // tlačítko "Aktualizovat data"
-    if (token !== renderToken) return;
-    if (forced.error && !forced.entry) {
-      fill(body, stateBox('error', `Seznam vítězů se nepodařilo stáhnout: ${forced.error}`));
-      return;
-    }
-  }
-  const result = await championsOrError(body, token, () => renderChampions());
+  const result = await countriesOrError(body, token, () => renderCountries(force), force);
   if (!result) return;
   const { entry, error } = result;
 
   const list = el('div', { 'aria-live': 'polite' });
-  const top = el('div', {});
-  const tournamentSelect = el('select', { name: 'tournament', onchange: (e) => update('tournament', e.target.value) },
-    el('option', { value: 'all' }, 'Všechny turnaje'),
-    Object.entries(TOURNAMENTS).map(([key, t]) => el('option', { value: key }, t.name)));
-  tournamentSelect.value = browse.tournament;
-  const categorySwitch = segmented('browse-category', 'Kategorie',
-    Object.fromEntries(Object.entries(CATEGORIES).map(([k, c]) => [k, c.name])), browse.category);
-  categorySwitch.addEventListener('change', (e) => update('category', e.target.value));
   const search = el('input', {
-    type: 'search', name: 'player', placeholder: 'Např. Navrátilová', autocomplete: 'off', value: browse.query,
+    type: 'search', name: 'country', placeholder: 'Např. Česko', autocomplete: 'off', value: browse.query,
     oninput: (e) => update('query', e.target.value),
   });
 
@@ -440,39 +451,88 @@ async function renderChampions(force = false) {
   }
 
   function draw() {
-    const inCategory = entry.champions.filter((r) => r.c === browse.category);
     const query = normalize(browse.query.trim());
-    const rows = inCategory.filter((r) => (browse.tournament === 'all' || r.t === browse.tournament)
-      && (!query || normalize(r.name).includes(query)));
+    const rows = filterCountries(entry.countries, browse.area)
+      .filter((c) => !query || normalize(c.name).includes(query) || normalize(c.nameEn).includes(query));
+    if (browse.sort !== 'name') {
+      // Země bez údaje dáme na konec
+      rows.sort((a, b) => (b[browse.sort] ?? -1) - (a[browse.sort] ?? -1));
+    }
+    const valueKey = browse.sort === 'name' ? 'pop' : browse.sort;
     fill(list, rows.length === 0
-      ? stateBox('empty', 'Žádný vítěz neodpovídá filtru.')
+      ? stateBox('empty', 'Žádná země neodpovídá hledání.')
       : el('div', { class: 'stack stack-sm' },
         el('p', { class: 'muted small' }, `Počet: ${rows.length}`),
-        el('ul', { class: 'surface-list champions' }, rows.map((r) => el('li', {},
-          el('span', { class: 'year' }, String(r.y)),
-          el('span', { class: 'champion' }, r.name),
-          el('span', { class: 'muted small' }, TOURNAMENTS[r.t].name))))));
-    // Žebříček počítá tituly ze všech turnajů (nebo jen z vybraného)
-    const forTop = inCategory.filter((r) => browse.tournament === 'all' || r.t === browse.tournament);
-    fill(top, el('ol', { class: 'surface-list ranking' }, topPlayers(forTop).map((p) => el('li', {},
-      el('span', {}, p.name), el('span', { class: 'muted' }, titlesText(p.titles))))));
+        el('ul', { class: 'list' }, rows.map((c) => el('li', {},
+          el('a', { class: 'card country-row', href: `#/zeme/${c.code}` },
+            flagImage(c, 48, 'flag-medium'),
+            el('span', { class: 'card-main' },
+              el('span', { class: 'card-title' }, c.name),
+              el('span', { class: 'card-sub' }, REGIONS[c.region])),
+            el('span', { class: 'card-side muted small' }, formatValue(valueKey, c[valueKey]))))))));
   }
 
   fill(body, el('div', { class: 'grid' },
-    el('section', { class: 'col-lg-7 stack' },
+    el('section', { class: 'col-lg-8 stack' },
+      el('div', { class: 'field' }, el('label', {}, 'Hledat zemi', search)),
       el('div', { class: 'row' },
-        el('div', { class: 'field' }, el('label', {}, 'Turnaj', tournamentSelect)),
-        el('div', { class: 'field' }, el('label', {}, 'Hráč', search))),
-      categorySwitch,
+        selectField('area', 'Oblast', Object.fromEntries(Object.entries(AREAS).map(([k, a]) => [k, a.name])),
+          browse.area, (e) => update('area', e.target.value)),
+        selectField('sort', 'Řadit', SORTS, browse.sort, (e) => update('sort', e.target.value))),
       list),
-    el('section', { class: 'col-lg-5 stack' },
-      el('h2', {}, 'Nejvíc titulů'),
-      top,
+    el('section', { class: 'col-lg-4 stack' },
+      el('h2', {}, 'O datech'),
+      el('p', { class: 'muted' },
+        'Údaje o obyvatelích, rozloze a HDP na obyvatele jsou nejnovější, které Světová banka zveřejnila. České názvy zemí doplňuje prohlížeč.'),
       dataStatus(entry, error),
       el('button', {
-        class: 'btn btn-ghost btn-small self-start', type: 'button', onclick: () => renderChampions(true),
+        class: 'btn btn-ghost btn-small self-start', type: 'button', onclick: () => renderCountries(true),
       }, icon('refresh-cw'), 'Aktualizovat data'))));
   draw();
+}
+
+/* ---------- Detail země ---------- */
+
+async function renderCountry(code) {
+  const token = renderToken;
+  const body = el('div', {});
+  fill(view, el('div', { class: 'stack' }, backLink(), body));
+  const result = await countriesOrError(body, token, () => renderCountry(code));
+  if (!result) return;
+  const country = result.entry.countries.find((c) => c.code === code);
+  if (!country) {
+    fill(body, stateBox('error', 'Tuhle zemi neznáme.'));
+    return;
+  }
+
+  // Pořadí země ve světě podle každého ukazatele
+  const rankOf = (key) => {
+    const sorted = result.entry.countries.filter((c) => c[key] != null).sort((a, b) => b[key] - a[key]);
+    const index = sorted.indexOf(country);
+    return index >= 0 ? `${index + 1}. z ${sorted.length}` : '–';
+  };
+  const mapUrl = country.lat != null && country.lon != null
+    ? `https://www.openstreetmap.org/?mlat=${country.lat}&mlon=${country.lon}#map=5/${country.lat}/${country.lon}`
+    : null;
+
+  fill(body, el('div', { class: 'stack stack-lg' },
+    el('div', { class: 'country-head' },
+      flagImage(country, 96, 'flag-large'),
+      el('div', {},
+        el('h1', {}, country.name),
+        el('p', { class: 'muted' }, country.nameEn))),
+    el('div', { class: 'grid' },
+      el('section', { class: 'col-lg-7 stack' }, el('h2', {}, 'Údaje'), countryFacts(country)),
+      el('section', { class: 'col-lg-5 stack' },
+        el('h2', {}, 'Pořadí ve světě'),
+        el('ul', { class: 'surface-list' }, Object.entries(INDICATORS).map(([key, ind]) =>
+          el('li', {}, el('span', { class: 'muted' }, ind.name), el('span', {}, rankOf(key))))),
+        mapUrl && el('a', { class: 'link', href: mapUrl, target: '_blank', rel: 'noopener' },
+          'Hlavní město na mapě', icon('external-link'))))));
+}
+
+function backLink() {
+  return el('a', { class: 'back', href: '#/zeme' }, icon('arrow-left'), 'Všechny země');
 }
 
 /* =========================================================
@@ -508,9 +568,9 @@ function renderResults() {
         el('ul', { class: 'list' }, history.map(resultCard)),
         el('button', { class: 'btn btn-ghost btn-small self-start', type: 'button', onclick: onClear }, icon('trash-2'), 'Smazat historii')),
       el('section', { class: 'col-lg-5 stack' },
-        el('h2', {}, 'Úspěšnost podle turnaje'),
-        el('ul', { class: 'surface-list' }, Object.entries(stats.byTournament).map(([key, s]) => el('li', {},
-          el('span', {}, TOURNAMENTS[key].name),
+        el('h2', {}, 'Úspěšnost podle typu otázky'),
+        el('ul', { class: 'surface-list' }, Object.entries(stats.byType).map(([key, s]) => el('li', {},
+          el('span', {}, TYPES[key]),
           el('span', {}, s.total ? `${s.ok} / ${s.total} · ${percent(s.ok, s.total)} %` : '–')))),
         el('h2', {}, 'Chyby k zopakování'),
         stats.mistakes.length === 0
@@ -541,7 +601,8 @@ function onClear() {
 
 const routes = [
   { pattern: /^#?\/?$/, tab: 'quiz', render: renderQuiz },
-  { pattern: /^#\/sampioni$/, tab: 'champions', render: renderChampions },
+  { pattern: /^#\/zeme$/, tab: 'countries', render: renderCountries },
+  { pattern: /^#\/zeme\/([A-Z]{3})$/, tab: 'countries', render: renderCountry },
   { pattern: /^#\/vysledky$/, tab: 'results', render: renderResults },
 ];
 
@@ -552,6 +613,7 @@ function router() {
     location.hash = '#/';
     return;
   }
+  const params = hash.match(route.pattern).slice(1);
   renderToken += 1;
   // Zvýraznění aktivní záložky v navigaci
   document.querySelectorAll('.tabbar a').forEach((a) => {
@@ -559,7 +621,7 @@ function router() {
     else a.removeAttribute('aria-current');
   });
   window.scrollTo(0, 0);
-  route.render();
+  route.render(...params);
 }
 
 /* =========================================================

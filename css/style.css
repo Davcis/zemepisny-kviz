@@ -1,4 +1,4 @@
-/* Grand Slam kvíz – styly
+/* Zeměpisný kvíz – styly
    Čisté bílé UI, mobil na prvním místě.
 
    Rozvržení:
@@ -320,7 +320,7 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
 }
 .icon-btn:hover { background: var(--surface); color: var(--text); }
 
-/* Přepínač (segmenty) – kategorie, období, počet otázek */
+/* Přepínač (segmenty) – typ otázek, počet otázek */
 .segmented { display: flex; gap: var(--space-2); }
 .segmented label {
   flex: 1;
@@ -464,30 +464,43 @@ a.card-main:hover .card-title { text-decoration: underline; }
 
 .state-success { color: var(--good); background: var(--good-bg); font-weight: 600; }
 
-/* Profil hráče z Wikipedie */
-.profile {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.profile-photo {
-  width: 88px;
-  height: 112px;
+/* Vlajky v různých velikostech; obrys, aby byly vidět i bílé vlajky */
+.flag-big, .flag-large, .flag-medium, .flag-small {
+  display: block;
   flex-shrink: 0;
+  height: auto;
   object-fit: cover;
-  object-position: top;
   background: var(--surface);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.flag-big { width: 240px; max-width: 100%; aspect-ratio: 3 / 2; border-radius: var(--radius-sm); }
+.flag-large { width: 96px; aspect-ratio: 3 / 2; }
+.flag-medium { width: 48px; aspect-ratio: 3 / 2; }
+.flag-small { display: inline-block; width: 24px; aspect-ratio: 3 / 2; border-radius: 2px; }
+/* Obrázek se nenačetl (offline) – zůstane jen šedý obdélník */
+.flag-missing { color: transparent; }
+
+.country-head { display: flex; align-items: center; gap: var(--space-4); }
+.country-name { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.country-row { text-decoration: none; }
+.country-row:hover .card-title { text-decoration: underline; }
+.card-main > span { display: block; }
+.ranking .is-winner { font-weight: 700; }
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
   border-radius: var(--radius-sm);
 }
-.profile-titles { align-self: flex-start; }
-.profile-text { font-size: 15px; }
-/* Na úzkém displeji fotka nad textem */
-@media (max-width: 420px) {
-  .profile { flex-direction: column; }
-}
+.back:hover { color: var(--text); background: var(--surface); }
 
 .link {
   display: inline-flex;
@@ -501,7 +514,7 @@ a.card-main:hover .card-title { text-decoration: underline; }
 .big-score { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 
 /* =========================================================
-   Šampioni a výsledky
+   Země a výsledky
    ========================================================= */
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
@@ -518,12 +531,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   border-top: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
 }
-
-/* Řádek vítěze: rok | jméno | turnaj */
-.champions li { justify-content: flex-start; align-items: baseline; }
-.champions .year { width: 3.5em; flex-shrink: 0; font-weight: 700; }
-.champions .champion { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.champions .small { text-align: right; }
 
 /* Žebříček s pořadím */
 .ranking { counter-reset: rank; }

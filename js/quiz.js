@@ -1,163 +1,198 @@
-// Logika kvízu bez práce s DOM: číselníky, čištění dat z Wikidat, tvorba otázek a statistiky.
-// Funkce jsou "čisté" (jen vstup → výstup), proto se dají snadno otestovat.
+// Logika kvízu bez práce s DOM: číselníky, zpracování dat ze Světové banky,
+// tvorba otázek a statistiky. Funkce jsou "čisté" (jen vstup → výstup), dají se snadno otestovat.
 
-// Grandslamy v pořadí, v jakém se hrají během roku. qid = položka na Wikidatech.
-export const TOURNAMENTS = {
-  AO: { name: 'Australian Open', qid: 'Q60874' },
-  RG: { name: 'Roland Garros', qid: 'Q43605' },
-  WIM: { name: 'Wimbledon', qid: 'Q41520' },
-  USO: { name: 'US Open', qid: 'Q123577' },
+// Oblasti světa podle Světové banky (kód z API → český název)
+export const REGIONS = {
+  ECS: 'Evropa a Střední Asie',
+  EAS: 'Východní Asie a Tichomoří',
+  SAS: 'Jižní Asie',
+  MEA: 'Blízký východ a severní Afrika',
+  SSF: 'Subsaharská Afrika',
+  LCN: 'Latinská Amerika a Karibik',
+  NAC: 'Severní Amerika',
 };
 
-export const CATEGORIES = {
-  M: { name: 'Muži', label: 'dvouhra mužů', who: 'Kdo vyhrál', verb: 'vyhrál', qid: 'Q16893072' },
-  W: { name: 'Ženy', label: 'dvouhra žen', who: 'Která hráčka vyhrála', verb: 'vyhrála', qid: 'Q16893403' },
+// Příjmové skupiny podle Světové banky
+export const INCOME = {
+  HIC: 'Vysoké příjmy',
+  UMC: 'Vyšší střední příjmy',
+  LMC: 'Nižší střední příjmy',
+  LIC: 'Nízké příjmy',
+};
+
+// Číselné údaje, které aplikace stahuje (kód ukazatele Světové banky)
+export const INDICATORS = {
+  pop: { code: 'SP.POP.TOTL', name: 'Obyvatelé' },
+  area: { code: 'AG.SRF.TOTL.K2', name: 'Rozloha' },
+  gdp: { code: 'NY.GDP.PCAP.CD', name: 'HDP na obyvatele' },
+};
+
+// Typy otázek
+export const TYPES = {
+  flag: 'Vlajky',
+  region: 'Části světa',
+  pop: 'Obyvatelé',
+  area: 'Rozloha',
+  gdp: 'HDP na obyvatele',
 };
 
 // Volby v nastavení kvízu
-export const PERIODS = {
-  modern: { name: 'Od 2000', from: 2000 },
-  open: { name: 'Open éra', from: 1968 },
-  all: { name: 'Celá historie', from: 0 },
+export const MODES = {
+  mix: { name: 'Vše', types: ['flag', 'region', 'pop', 'area', 'gdp'] },
+  flags: { name: 'Vlajky', types: ['flag'] },
+  numbers: { name: 'Čísla', types: ['pop', 'area', 'gdp'] },
 };
-export const CATEGORY_CHOICES = { both: 'Obojí', M: 'Muži', W: 'Ženy' };
+export const AREAS = {
+  world: { name: 'Celý svět', regions: null },
+  europe: { name: 'Evropa a Střední Asie', regions: ['ECS'] },
+  asia: { name: 'Asie a Tichomoří', regions: ['EAS', 'SAS'] },
+  africa: { name: 'Afrika a Blízký východ', regions: ['SSF', 'MEA'] },
+  americas: { name: 'Amerika', regions: ['LCN', 'NAC'] },
+};
 export const QUESTION_COUNTS = [5, 10, 15];
 
-const CHOICES = 4; // počet možností u otázky
+const CHOICES = 4;     // počet možností u otázky
+const MIN_GAP = 1.15;  // u porovnání musí být vítěz aspoň o 15 % před druhým (ať to není loterie)
 
 /* =========================================================
-   Čištění dat z Wikidat
+   Zpracování dat ze Světové banky
    ========================================================= */
 
-// Z řádků SPARQL odpovědi udělá seznam { t, c, y, id, name, cs, en }:
-// t = turnaj (AO…), c = kategorie (M/W), y = rok, id = položka hráče, cs/en = názvy článků.
-export function cleanChampions(rows) {
-  const tournamentByQid = byQid(TOURNAMENTS);
-  const categoryByQid = byQid(CATEGORIES);
-  const groups = new Map(); // klíč "WIM-M-2019" → záznamy
+// České názvy zemí umí přímo prohlížeč (podle dvoupísmenného kódu ISO)
+const czechNames = new Intl.DisplayNames(['cs'], { type: 'region' });
 
+// Z odpovědí API sestaví seznam zemí. "indicators" = { pop: Map, area: Map, gdp: Map },
+// kde Map převádí kód země (CZE) na { value, year }.
+export function buildCountries(countryRows, indicators) {
+  const countries = [];
+  for (const row of countryRows) {
+    // Mezi zeměmi jsou i souhrny (např. "Evropská unie") – ty mají oblast "Aggregates"
+    if (!REGIONS[row.region?.id] || !/^[A-Z]{2}$/.test(row.iso2Code)) continue;
+    const name = czechNames.of(row.iso2Code);
+    if (!name || name === row.iso2Code) continue; // bez českého názvu (např. Normanské ostrovy)
+    const country = {
+      code: row.id,
+      iso2: row.iso2Code.toLowerCase(),
+      name,
+      nameEn: row.name,
+      region: row.region.id,
+      income: INCOME[row.incomeLevel?.id] ? row.incomeLevel.id : null,
+      lat: toNumber(row.latitude),
+      lon: toNumber(row.longitude),
+    };
+    for (const [key, map] of Object.entries(indicators)) {
+      const entry = map.get(row.id);
+      country[key] = entry ? entry.value : null;
+      country[`${key}Year`] = entry ? entry.year : null;
+    }
+    countries.push(country);
+  }
+  return countries.sort((a, b) => a.name.localeCompare(b.name, 'cs'));
+}
+
+// Řádky ukazatele převede na Map: kód země → nejnovější známá hodnota.
+// API vrací řádky od nejnovějšího roku, proto bereme první vyplněnou hodnotu.
+export function latestValues(rows) {
+  const map = new Map();
   for (const row of rows) {
-    const t = tournamentByQid[qidOf(row.tournament)];
-    const c = categoryByQid[qidOf(row.class)];
-    const y = Number(String(row.date).slice(0, 4));
-    const name = (row.winnerLabel || '').trim();
-    // Bez jména Wikidata vrací jen identifikátor "Q123" – takový záznam vynecháme
-    if (!t || !c || !y || !name || /^Q\d+$/.test(name)) continue;
-    const key = `${t}-${c}-${y}`;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ t, c, y, id: qidOf(row.winner), name, cs: row.csTitle || null, en: row.enTitle || null });
+    if (row.value == null || map.has(row.countryiso3code)) continue;
+    map.set(row.countryiso3code, { value: row.value, year: Number(row.date) });
   }
-
-  const champions = [];
-  for (const list of groups.values()) {
-    // Stejný vítěz může přijít víckrát (duplicitní údaje). Když má ročník
-    // dva různé vítěze (např. AO 1977 se hrálo dvakrát), otázka by nebyla jednoznačná.
-    const ids = new Set(list.map((r) => r.id));
-    if (ids.size === 1) champions.push(list[0]);
-  }
-  return sortChampions(champions);
+  return map;
 }
 
-// Nejnovější nahoře, v rámci roku podle pořadí turnajů
-export function sortChampions(list) {
-  const order = Object.keys(TOURNAMENTS);
-  return [...list].sort((a, b) => b.y - a.y || order.indexOf(a.t) - order.indexOf(b.t) || a.c.localeCompare(b.c));
-}
-
-function qidOf(uri) {
-  return String(uri || '').split('/').pop();
-}
-
-function byQid(table) {
-  return Object.fromEntries(Object.entries(table).map(([key, item]) => [item.qid, key]));
+function toNumber(text) {
+  const number = Number.parseFloat(text);
+  return Number.isFinite(number) ? number : null;
 }
 
 /* =========================================================
    Tvorba otázek
    ========================================================= */
 
-// Záznamy, ze kterých se budou tvořit otázky podle nastavení
-export function filterChampions(champions, { category, period }) {
-  const from = PERIODS[period]?.from ?? 0;
-  return champions.filter((r) => r.y >= from && (category === 'both' || r.c === category));
+// Země, ze kterých se budou tvořit otázky podle zvolené oblasti
+export function filterCountries(countries, area) {
+  const regions = AREAS[area]?.regions;
+  return regions ? countries.filter((c) => regions.includes(c.region)) : countries;
+}
+
+// Typy otázek pro nastavení. Otázka "ve které části světa" nedává smysl,
+// když už je oblast vybraná, proto ji pak vynecháme.
+export function typesFor(settings) {
+  const types = MODES[settings.mode]?.types || MODES.mix.types;
+  return settings.area === 'world' ? types : types.filter((t) => t !== 'region');
 }
 
 // Vytvoří "count" otázek. Každá má text, 4 možnosti a index správné odpovědi.
 // random = generátor náhodných čísel (v testech lze podstrčit předvídatelný).
-export function createQuestions(champions, settings, count, random = Math.random) {
-  const pool = shuffle(filterChampions(champions, settings), random);
+export function createQuestions(countries, settings, count, random = Math.random) {
+  const pool = filterCountries(countries, settings.area);
+  const types = typesFor(settings);
+  const used = new Set(); // země, na které už byla otázka (vlajka, část světa)
+  const seen = new Set();  // už použité otázky, ať se žádná neopakuje
   const questions = [];
-  const types = ['winner', 'year', 'slam'];
-  for (const record of pool) {
-    if (questions.length >= count) break;
-    // Typ otázky vybereme náhodně; když se pro záznam nedá sestavit, zkusíme jiný
-    for (const type of shuffle(types, random)) {
-      const question = buildQuestion(type, record, champions, settings, random);
-      if (question) {
-        questions.push(question);
-        break;
-      }
-    }
+  // Některé pokusy se nepovedou (např. moc vyrovnané hodnoty), proto víc pokusů než otázek
+  for (let attempt = 0; attempt < count * 30 && questions.length < count; attempt++) {
+    const type = types[Math.floor(random() * types.length)];
+    const question = type === 'flag' || type === 'region'
+      ? subjectQuestion(type, pool, countries, used, random)
+      : compareQuestion(type, pool, random);
+    if (!question) continue;
+    const key = `${question.text}|${[...question.options].sort().join('|')}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (question.subject) used.add(question.subject.code);
+    questions.push(question);
   }
   return questions;
 }
 
-function buildQuestion(type, record, champions, settings, random) {
-  const tournament = TOURNAMENTS[record.t].name;
-  const category = CATEGORIES[record.c];
+// Otázka na jednu zemi: čí je vlajka, nebo ve které části světa leží
+function subjectQuestion(type, pool, countries, used, random) {
+  const subject = pick(pool.filter((c) => !used.has(c.code)), random);
+  if (!subject) return null;
   let text;
   let correct;
   let wrong;
-
-  if (type === 'winner') {
-    // Kdo vyhrál Wimbledon 2019? – ostatní možnosti: jiní vítězové ze stejné doby
-    text = `${category.who} ${tournament} ${record.y}?`;
-    correct = record.name;
-    const others = champions.filter((r) => r.c === record.c && r.id !== record.id);
-    wrong = pickNearby(others, record.y, (r) => r.name, random);
-  } else if (type === 'year') {
-    // Ve kterém roce vyhrál Federer US Open? – ostatní možnosti: roky, kdy ho nevyhrál
-    text = `Ve kterém roce ${category.verb} ${record.name} ${tournament}?`;
-    correct = String(record.y);
-    const sameEvent = champions.filter((r) => r.t === record.t && r.c === record.c);
-    const playerYears = new Set(sameEvent.filter((r) => r.id === record.id).map((r) => r.y));
-    const from = PERIODS[settings.period]?.from ?? 0;
-    const others = sameEvent.filter((r) => !playerYears.has(r.y) && r.y >= from);
-    wrong = pickNearby(others, record.y, (r) => String(r.y), random);
+  if (type === 'flag') {
+    text = 'Které zemi patří tahle vlajka?';
+    correct = subject.name;
+    // Špatné možnosti hlavně ze stejné oblasti – sousední vlajky bývají podobné
+    const sameRegion = shuffle(countries.filter((c) => c.region === subject.region && c !== subject), random);
+    const others = shuffle(countries.filter((c) => c.region !== subject.region), random);
+    wrong = [...sameRegion, ...others].map((c) => c.name);
   } else {
-    // Který grandslam vyhrál Federer v roce 2004? – jen když v tom roce vyhrál právě jeden
-    const wins = champions.filter((r) => r.id === record.id && r.y === record.y);
-    if (wins.length !== 1) return null;
-    text = `Který grandslam ${category.verb} ${record.name} v roce ${record.y}?`;
-    correct = tournament;
-    wrong = Object.values(TOURNAMENTS).map((t) => t.name).filter((name) => name !== correct);
+    text = `Ve které části světa leží ${subject.name}?`;
+    correct = REGIONS[subject.region];
+    wrong = shuffle(Object.values(REGIONS).filter((name) => name !== correct), random);
   }
-
-  if (wrong.length < CHOICES - 1) return null; // málo možností – otázku nepoužijeme
   const options = shuffle([correct, ...wrong.slice(0, CHOICES - 1)], random);
+  return { type, text, options, answer: options.indexOf(correct), subject, countries: [subject] };
+}
+
+// Porovnání 4 zemí: která má nejvíc / nejméně obyvatel, největší rozlohu…
+function compareQuestion(type, pool, random) {
+  const candidates = shuffle(pool.filter((c) => c[type] != null), random).slice(0, CHOICES);
+  if (candidates.length < CHOICES) return null;
+  const most = random() < 0.6; // častěji "nejvíc", občas "nejméně"
+  // Seřadíme od vítěze: u "nejvíc" sestupně, u "nejméně" vzestupně
+  const ranked = [...candidates].sort((a, b) => (most ? b[type] - a[type] : a[type] - b[type]));
+  const [first, second] = ranked;
+  const gap = most ? first[type] / second[type] : second[type] / first[type];
+  if (gap < MIN_GAP) return null;
+  const texts = {
+    pop: most ? 'Která země má nejvíc obyvatel?' : 'Která země má nejméně obyvatel?',
+    area: most ? 'Která země je největší rozlohou?' : 'Která země je nejmenší rozlohou?',
+    gdp: most ? 'Kde je nejvyšší HDP na obyvatele?' : 'Kde je nejnižší HDP na obyvatele?',
+  };
+  const options = candidates.map((c) => c.name);
   return {
-    type,
-    text,
-    note: `${tournament} · ${category.label}`,
-    options,
-    answer: options.indexOf(correct),
-    record, // vítěz, ke kterému se po odpovědi ukáže profil
+    type, text: texts[type], options, answer: options.indexOf(first.name), ranked, countries: candidates,
   };
 }
 
-// Vybere 3 různé špatné odpovědi, přednostně z let blízkých správné odpovědi,
-// aby otázka nebyla příliš snadná (např. vítěz z roku 1920 u otázky na rok 2020).
-function pickNearby(records, year, toLabel, random) {
-  const labels = [];
-  for (const range of [8, 20, Infinity]) {
-    const near = shuffle(records.filter((r) => Math.abs(r.y - year) <= range), random);
-    for (const r of near) {
-      const label = toLabel(r);
-      if (!labels.includes(label)) labels.push(label);
-      if (labels.length === CHOICES - 1) return labels;
-    }
-  }
-  return labels;
+function pick(list, random) {
+  return list.length ? list[Math.floor(random() * list.length)] : null;
 }
 
 // Zamíchá kopii pole (Fisher–Yates)
@@ -168,6 +203,26 @@ export function shuffle(list, random = Math.random) {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
+}
+
+/* =========================================================
+   Formátování hodnot
+   ========================================================= */
+
+function number(value, digits = 0) {
+  return value.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
+}
+
+// "10,9 mil.", "78 871 km²", "31 250 USD"
+export function formatValue(type, value) {
+  if (value == null) return '–';
+  if (type === 'pop') {
+    if (value >= 1e9) return `${number(value / 1e9, 2)} mld.`;
+    if (value >= 1e6) return `${number(value / 1e6, 1)} mil.`;
+    return number(value);
+  }
+  if (type === 'area') return `${number(value)} km²`;
+  return `${number(value)} USD`;
 }
 
 /* =========================================================
@@ -182,7 +237,7 @@ export function createResult(settings, answers) {
     settings,
     score: answers.filter((a) => a.ok).length,
     total: answers.length,
-    answers, // [{ text, note, t, correct, chosen, ok }]
+    answers, // [{ type, text, iso2, correct, chosen, ok }]
   };
 }
 
@@ -190,9 +245,9 @@ export function percent(part, total) {
   return total ? Math.round((part / total) * 100) : 0;
 }
 
-// Souhrn historie: počet kvízů, celková a nejlepší úspěšnost, úspěšnost po turnajích, chyby
+// Souhrn historie: počet kvízů, celková a nejlepší úspěšnost, úspěšnost podle typu otázky, chyby
 export function computeStats(history) {
-  const byTournament = Object.fromEntries(Object.keys(TOURNAMENTS).map((t) => [t, { ok: 0, total: 0 }]));
+  const byType = Object.fromEntries(Object.keys(TYPES).map((t) => [t, { ok: 0, total: 0 }]));
   let ok = 0;
   let total = 0;
   let best = null;
@@ -203,7 +258,7 @@ export function computeStats(history) {
     total += result.total;
     if (!best || percent(result.score, result.total) > percent(best.score, best.total)) best = result;
     for (const answer of result.answers) {
-      const bucket = byTournament[answer.t];
+      const bucket = byType[answer.type];
       if (bucket) {
         bucket.total += 1;
         if (answer.ok) bucket.ok += 1;
@@ -212,21 +267,10 @@ export function computeStats(history) {
     }
   }
   mistakes.sort((a, b) => b.playedAt - a.playedAt);
-  return { quizzes: history.length, ok, total, best, byTournament, mistakes };
+  return { quizzes: history.length, ok, total, best, byType, mistakes };
 }
 
-// Krátký popis nastavení, např. "Muži · Od 2000"
+// Krátký popis nastavení, např. "Vlajky · Evropa a Střední Asie"
 export function describeSettings(settings) {
-  return `${CATEGORY_CHOICES[settings.category] || ''} · ${PERIODS[settings.period]?.name || ''}`;
-}
-
-// Hráči s nejvíce tituly (z dat pro zvolenou kategorii)
-export function topPlayers(champions, limit = 10) {
-  const counts = new Map();
-  for (const r of champions) {
-    const entry = counts.get(r.id) || { name: r.name, titles: 0 };
-    entry.titles += 1;
-    counts.set(r.id, entry);
-  }
-  return [...counts.values()].sort((a, b) => b.titles - a.titles || a.name.localeCompare(b.name, 'cs')).slice(0, limit);
+  return `${MODES[settings.mode]?.name || ''} · ${AREAS[settings.area]?.name || ''}`;
 }

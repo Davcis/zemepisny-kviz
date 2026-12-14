@@ -1,7 +1,7 @@
 // Ukládání dat do paměti prohlížeče (localStorage).
-// Všechny klíče mají předponu "dsdh:", aby se nepletly s jinými weby na stejné doméně.
+// Všechny klíče mají předponu "zk:", aby se nepletly s jinými weby na stejné doméně.
 
-const PREFIX = 'dsdh:';
+const PREFIX = 'zk:';
 
 function read(key, fallback) {
   try {
@@ -21,39 +21,22 @@ function write(key, value) {
   }
 }
 
-/* ---------- Vítězové grandslamů (offline kopie dat z Wikidat) ---------- */
+/* ---------- Data o zemích (offline kopie dat ze Světové banky) ---------- */
 
-export function getCachedChampions() {
-  return read('champions', null); // { fetchedAt, champions }
+export function getCachedCountries() {
+  return read('countries', null); // { fetchedAt, countries }
 }
 
-export function saveChampions(champions) {
-  const entry = { fetchedAt: Date.now(), champions };
-  write('champions', entry);
+export function saveCountries(countries) {
+  const entry = { fetchedAt: Date.now(), countries };
+  write('countries', entry);
   return entry;
-}
-
-/* ---------- Profily hráčů z Wikipedie ---------- */
-
-const MAX_PROFILES = 150; // ať úložiště neroste donekonečna
-
-export function getCachedProfile(playerId) {
-  return read('profiles', {})[playerId] || null;
-}
-
-export function saveProfile(playerId, profile) {
-  const profiles = read('profiles', {});
-  profiles[playerId] = { ...profile, savedAt: Date.now() };
-  // Když je profilů moc, smažeme nejstarší
-  const ids = Object.keys(profiles).sort((a, b) => profiles[b].savedAt - profiles[a].savedAt);
-  for (const id of ids.slice(MAX_PROFILES)) delete profiles[id];
-  write('profiles', profiles);
 }
 
 /* ---------- Nastavení a historie kvízů ---------- */
 
 export function getSettings() {
-  return read('settings', { category: 'both', period: 'modern', count: 10 });
+  return read('settings', { mode: 'mix', area: 'world', count: 10 });
 }
 
 export function saveSettings(settings) {
