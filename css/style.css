@@ -534,7 +534,10 @@ a.card-main:hover .card-title { text-decoration: underline; }
    Země a výsledky
    ========================================================= */
 
-.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+@media (min-width: 600px) {
+  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .stat { padding: var(--space-4); background: var(--surface); }
 .stat-value { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .stat-label { font-size: 13px; color: var(--muted); }
@@ -767,3 +770,54 @@ a.card-main:hover .card-title { text-decoration: underline; }
 }
 .row-wrap { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip svg.lucide { width: 15px; height: 15px; }
+
+/* Souboj: dvě karty vedle sebe, mezi nimi štítek „vs“ */
+.duel { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.duel::after {
+  content: "vs";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  margin-top: var(--space-3);
+  padding: 2px 8px;
+  font-weight: 800;
+  color: var(--accent-ink);
+  background: var(--accent);
+  pointer-events: none;
+}
+.duel-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-3);
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.duel-card:not(:disabled):hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow); }
+.duel-card:disabled { cursor: default; }
+.duel-flag {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.duel-name { padding-inline: var(--space-3); font-size: 18px; font-weight: 800; overflow-wrap: anywhere; }
+.duel-value { padding-inline: var(--space-3); font-weight: 700; font-variant-numeric: tabular-nums; }
+.duel-value:empty { display: none; }
+.duel-card.is-correct { color: var(--good); background: var(--good-bg); border-color: var(--good); }
+.duel-card.is-wrong { color: var(--bad); background: var(--bad-bg); border-color: var(--bad); }
+@media (prefers-reduced-motion: reduce) {
+  .duel-card { transition: none; }
+}
+
+/* Odpočet ve hře na čas */
+.timer { font-size: 20px; font-weight: 800; color: var(--text); }
+.timer.is-low { color: var(--bad); }

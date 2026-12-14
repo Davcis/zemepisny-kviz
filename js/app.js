@@ -6,7 +6,7 @@ import {
   getCachedCountries, saveCountries, getSettings, saveSettings, getHistory, addResult, clearHistory,
 } from './storage.js';
 import {
-  REGIONS, INCOME, INDICATORS, TYPES, MODES, AREAS, QUESTION_COUNTS,
+  REGIONS, INCOME, INDICATORS, TYPES, MODES, AREAS, QUESTION_COUNTS, GAMES, TIME_LIMIT,
   createQuestions, createResult, computeStats, percent, describeSettings, formatValue, filterCountries, shuffle,
 } from './quiz.js';
 
@@ -209,32 +209,53 @@ async function renderQuiz() {
   const { entry, error } = result;
 
   // Mozaika z 20 náhodných vlajek (desktop 5 × 4, mobil ukáže 12) a hlavní čísla v hlavičce
-  const best = computeStats(getHistory()).best;
+  const { best, bestTimed } = computeStats(getHistory());
   fill(wall, shuffle(entry.countries).slice(0, 20).map((c) => flagImage(c, 80, 'wall-flag')));
   const figure = (value, label) => el('div', { class: 'hero-figure' }, el('strong', {}, value), el('span', {}, label));
   fill(figures,
     figure(String(entry.countries.length), 'zemí a území'),
-    figure(best ? `${percent(best.score, best.total)} %` : '–', 'tvůj rekord'));
+    figure(best ? `${percent(best.score, best.total)} %` : '–', 'tvůj rekord'),
+    bestTimed && figure(String(bestTimed.score), `správně za ${TIME_LIMIT} s`));
 
   // Uložené nastavení ověříme – neplatné hodnoty nahradíme výchozími
   const saved = getSettings();
   const settings = {
+    game: saved.game in GAMES ? saved.game : 'classic',
     mode: saved.mode in MODES ? saved.mode : 'mix',
     area: saved.area in AREAS ? saved.area : 'world',
     count: QUESTION_COUNTS.includes(saved.count) ? saved.count : 10,
   };
   const formError = el('p', { class: 'form-error', role: 'alert', hidden: true });
+  // Počet otázek má smysl jen v klasické hře
+  const countField = segmented('count', 'Počet otázek', Object.fromEntries(QUESTION_COUNTS.map((n) => [n, String(n)])), settings.count);
+  countField.hidden = settings.game === 'timed';
   const form = el('form', { class: 'stack' },
+    segmented('game', 'Hra', GAMES, settings.game),
     segmented('mode', 'Otázky', Object.fromEntries(Object.entries(MODES).map(([k, m]) => [k, m.name])), settings.mode),
+    el('p', { class: 'muted small', id: 'mode-note' }),
     selectField('area', 'Oblast', Object.fromEntries(Object.entries(AREAS).map(([k, a]) => [k, a.name])), settings.area),
-    segmented('count', 'Počet otázek', Object.fromEntries(QUESTION_COUNTS.map((n) => [n, String(n)])), settings.count),
+    countField,
     formError,
     el('button', { class: 'btn btn-block', type: 'submit' }, icon('play'), 'Začít kvíz'));
+
+  // Krátký popis vybraného typu otázek; při změně hry skryjeme/ukážeme počet otázek
+  const MODE_NOTES = {
+    mix: 'Vlajky, části světa i čísla – 4 možnosti.',
+    flags: 'Které zemi patří vlajka – 4 možnosti.',
+    numbers: 'Která ze 4 zemí má nejvíc nebo nejméně obyvatel, rozlohy či HDP.',
+    duel: 'Vždy 2 země vedle sebe: která je „větší“?',
+  };
+  const updateForm = () => {
+    countField.hidden = form.elements.game.value === 'timed';
+    form.querySelector('#mode-note').textContent = MODE_NOTES[form.elements.mode.value];
+  };
+  form.addEventListener('change', updateForm);
+  updateForm();
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = form.elements;
-    const chosen = { mode: f.mode.value, area: f.area.value, count: Number(f.count.value) };
+    const chosen = { game: f.game.value, mode: f.mode.value, area: f.area.value, count: Number(f.count.value) };
     saveSettings(chosen);
     if (!startGame(chosen, entry.countries)) {
       formError.textContent = 'Pro tohle nastavení se nepodařilo vytvořit otázky. Zkus jinou oblast.';
@@ -250,6 +271,8 @@ async function renderQuiz() {
       el('ul', { class: 'surface-list' },
         el('li', {}, el('span', {}, 'Vlajky: které zemi patří?')),
         el('li', {}, el('span', {}, 'Čísla: obyvatelé, rozloha, HDP na obyvatele')),
+        el('li', {}, el('span', {}, 'Souboj: ze dvou zemí vyber tu „větší“')),
+        el('li', {}, el('span', {}, `Na čas: co nejvíc správně za ${TIME_LIMIT} s`)),
         el('li', {}, el('span', {}, 'Po odpovědi uvidíš skutečné hodnoty')),
         el('li', {}, el('span', {}, 'Data se ukládají, kvíz jde hrát i offline'))),
       dataStatus(entry, error))));
@@ -257,11 +280,54 @@ async function renderQuiz() {
 
 // Vytvoří otázky a spustí kvíz. Vrací false, když se nepodařilo vytvořit žádnou otázku.
 function startGame(settings, countries) {
-  const questions = createQuestions(countries, settings, settings.count);
+  const timed = settings.game === 'timed';
+  // Ve hře na čas nevíme, kolik otázek hráč stihne – připravíme jich víc a případně doplníme
+  const questions = createQuestions(countries, settings, timed ? TIMED_BATCH : settings.count);
   if (questions.length === 0) return false;
-  game = { settings, countries, questions, index: 0, answers: [] };
+  stopTimer();
+  game = {
+    settings, countries, questions, index: 0, answers: [], timed,
+    endsAt: timed ? Date.now() + TIME_LIMIT * 1000 : null, // kdy vyprší čas
+  };
+  if (timed) timer = setInterval(tick, 200);
   renderQuestion();
   return true;
+}
+
+/* ---------- Hra na čas ---------- */
+
+const TIMED_BATCH = 60;     // kolik otázek připravit najednou
+let timer = null;           // setInterval s odpočtem
+let advanceTimeout = null;  // automatický přechod na další otázku ve hře na čas
+
+function secondsLeft() {
+  return Math.max(0, Math.ceil((game.endsAt - Date.now()) / 1000));
+}
+
+// "0:42"
+function formatTime(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+// Každých 200 ms aktualizuje odpočet a ukazatel; po vypršení času ukončí hru
+function tick() {
+  if (!game?.timed) return stopTimer();
+  const left = secondsLeft();
+  const clock = document.getElementById('time-left');
+  const bar = document.getElementById('time-bar');
+  if (clock) {
+    clock.textContent = formatTime(left);
+    clock.classList.toggle('is-low', left <= 10);
+  }
+  if (bar) bar.style.width = `${(left / TIME_LIMIT) * 100}%`;
+  if (left === 0) renderFinish();
+}
+
+function stopTimer() {
+  clearInterval(timer);
+  clearTimeout(advanceTimeout);
+  timer = null;
+  advanceTimeout = null;
 }
 
 /* =========================================================
@@ -274,9 +340,19 @@ function renderQuestion() {
   const score = game.answers.filter((a) => a.ok).length;
   const feedback = el('div', { class: 'stack results', 'aria-live': 'polite' });
 
-  const buttons = q.options.map((option, i) => el('button', {
-    class: 'option', type: 'button', onclick: () => answer(i),
-  }, el('span', { class: 'option-key' }, 'ABCD'[i]), el('span', {}, option)));
+  // Souboj: 2 velké karty s vlajkou a názvem; jinak 4 možnosti pod sebou
+  const values = [];
+  const buttons = q.duel
+    ? q.countries.map((country, i) => {
+      values[i] = el('span', { class: 'duel-value' });
+      return el('button', { class: 'duel-card', type: 'button', onclick: () => answer(i) },
+        flagImage(country, 320, 'duel-flag'),
+        el('span', { class: 'duel-name' }, country.name),
+        values[i]);
+    })
+    : q.options.map((option, i) => el('button', {
+      class: 'option', type: 'button', onclick: () => answer(i),
+    }, el('span', { class: 'option-key' }, 'ABCD'[i]), el('span', {}, option)));
 
   function answer(chosen) {
     const ok = chosen === q.answer;
@@ -285,61 +361,92 @@ function renderQuestion() {
       if (i === q.answer) button.classList.add('is-correct');
       else if (i === chosen) button.classList.add('is-wrong');
     });
+    // U souboje ukážeme skutečné hodnoty přímo v kartách
+    if (q.duel) q.countries.forEach((c, i) => { values[i].textContent = formatValue(q.type, c[q.type]); });
     game.answers.push({
       type: q.type,
-      text: q.text,
+      text: q.duel ? `${q.text} ${q.options[0]}, nebo ${q.options[1]}?` : q.text,
       iso2: q.type === 'flag' ? q.subject.iso2 : null, // u chyb pak ukážeme i vlajku
       correct: q.options[q.answer],
       chosen: q.options[chosen],
       ok,
     });
+    const verdict = ok ? stateBox('success', 'Správně!') : stateBox('error', `Špatně. Správná odpověď: ${q.options[q.answer]}`);
+
+    // Hra na čas: jen krátké vyhodnocení a sama pokračuje (po chybě o chvíli později, ať je vidět správná odpověď)
+    if (game.timed) {
+      fill(feedback, verdict);
+      advanceTimeout = setTimeout(nextQuestion, ok ? 600 : 1300);
+      return;
+    }
     const last = game.index === total - 1;
     const next = el('button', { class: 'btn btn-block', type: 'button', onclick: nextQuestion },
       last ? 'Zobrazit výsledek' : 'Další otázka', icon('arrow-right'));
-    const verdict = ok ? stateBox('success', 'Správně!') : stateBox('error', `Špatně. Správná odpověď: ${q.options[q.answer]}`);
-    fill(feedback, verdict, q.ranked ? rankingCard(q) : countryCard(q.subject), next);
+    const detail = q.duel ? null : q.ranked ? rankingCard(q) : countryCard(q.subject);
+    fill(feedback, verdict, detail, next);
     // Na mobilu je vyhodnocení pod možnostmi – posuneme ho do zorného pole
     verdict.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     next.focus({ preventScroll: true });
   }
 
+  // Záhlaví: v klasické hře číslo otázky a postup, ve hře na čas odpočet a ubývající pruh
+  const head = game.timed
+    ? [el('div', { class: 'quiz-head' },
+      el('span', { id: 'time-left', class: 'timer', role: 'timer' }, formatTime(secondsLeft())),
+      el('span', {}, `Správně ${score}`)),
+    el('div', { class: 'progress', 'aria-hidden': 'true' },
+      el('span', { id: 'time-bar', style: `width: ${(secondsLeft() / TIME_LIMIT) * 100}%` }))]
+    : [el('div', { class: 'quiz-head' },
+      el('span', {}, `Otázka ${game.index + 1} z ${total}`),
+      el('span', {}, `Skóre ${score}`)),
+    el('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Postup kvízem',
+      'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': game.index },
+    el('span', { style: `width: ${(game.index / total) * 100}%` }))];
+
+  const keys = q.duel
+    ? [el('kbd', {}, '←'), ' a ', el('kbd', {}, '→')]
+    : [el('kbd', {}, 'A'), '–', el('kbd', {}, 'D')];
+
   fill(view, el('div', { class: 'stack stack-lg' },
-    el('div', { class: 'stack stack-sm' },
-      el('div', { class: 'quiz-head' },
-        el('span', {}, `Otázka ${game.index + 1} z ${total}`),
-        el('span', {}, `Skóre ${score}`)),
-      el('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Postup kvízem',
-        'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': game.index },
-      el('span', { style: `width: ${(game.index / total) * 100}%` }))),
+    el('div', { class: 'stack stack-sm' }, head),
     el('div', { class: 'grid' },
       el('section', { class: 'col-lg-7 stack' },
-        el('p', { class: 'muted' }, TYPES[q.type]),
+        el('p', { class: 'muted' }, q.duel ? `Souboj · ${TYPES[q.type]}` : TYPES[q.type]),
         el('h1', { class: 'question' }, q.text),
         q.type === 'flag' && el('div', { class: 'question-flag' }, flagImage(q.subject, 280, 'flag-big')),
-        el('div', { class: 'options' }, buttons),
-        el('p', { class: 'key-hint' }, 'Tip: odpovídej klávesami ', el('kbd', {}, 'A'), '–', el('kbd', {}, 'D'),
-          ', další otázka ', el('kbd', {}, 'Enter'), '.'),
-        el('button', { class: 'btn btn-ghost btn-small self-start', type: 'button', onclick: quitGame }, icon('x'), 'Ukončit kvíz')),
+        el('div', { class: q.duel ? 'duel' : 'options' }, buttons),
+        el('p', { class: 'key-hint' }, 'Tip: odpovídej klávesami ', keys,
+          game.timed ? '.' : [', další otázka ', el('kbd', {}, 'Enter'), '.']),
+        el('button', { class: 'btn btn-ghost btn-small self-start', type: 'button', onclick: quitGame }, icon('x'),
+          game.timed ? 'Ukončit hru' : 'Ukončit kvíz')),
       el('section', { class: 'col-lg-5' }, feedback))));
 
-  // Klávesy A–D nebo 1–4 vyberou odpověď, Enter přejde dál
+  // Klávesy A–D nebo 1–4 vyberou odpověď (u souboje i šipky), Enter přejde dál
   keyHandler = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea')) return;
     const key = e.key.toLowerCase();
-    const index = key.length === 1 ? Math.max('abcd'.indexOf(key), '1234'.indexOf(key)) : -1;
+    let index = key.length === 1 ? Math.max('abcd'.indexOf(key), '1234'.indexOf(key)) : -1;
+    if (q.duel && key === 'arrowleft') index = 0;
+    if (q.duel && key === 'arrowright') index = 1;
     if (index >= 0 && buttons[index] && !buttons[index].disabled) {
       e.preventDefault();
       buttons[index].click();
     }
   };
 
-  // Vlajku z další otázky stáhneme dopředu, ať se po kliknutí na "Další otázka" ukáže hned
+  // Vlajky z další otázky stáhneme dopředu, ať se po přechodu ukážou hned
   const upcoming = game.questions[game.index + 1];
-  if (upcoming?.type === 'flag') flagImage(upcoming.subject, 240, 'flag-big');
+  if (upcoming?.type === 'flag') flagImage(upcoming.subject, 280, 'flag-big');
+  if (upcoming?.duel) upcoming.countries.forEach((c) => flagImage(c, 320, 'duel-flag'));
 }
 
 function nextQuestion() {
+  if (!game) return;
   game.index += 1;
+  // Ve hře na čas otázky nedojdou: když se blíží konec zásoby, přidáme další
+  if (game.timed && game.index >= game.questions.length - 2) {
+    game.questions.push(...createQuestions(game.countries, game.settings, TIMED_BATCH));
+  }
   if (game.index < game.questions.length) {
     window.scrollTo(0, 0);
     renderQuestion();
@@ -349,7 +456,9 @@ function nextQuestion() {
 }
 
 function quitGame() {
-  if (game.answers.length > 0 && !confirm('Opravdu ukončit kvíz? Výsledek se neuloží.')) return;
+  const question = game.timed ? 'Opravdu ukončit hru? Výsledek se neuloží.' : 'Opravdu ukončit kvíz? Výsledek se neuloží.';
+  if (game.answers.length > 0 && !confirm(question)) return;
+  stopTimer();
   game = null;
   keyHandler = null;
   renderQuiz();
@@ -400,30 +509,39 @@ function countryCard(country) {
 /* ---------- Konec kvízu ---------- */
 
 function renderFinish() {
+  if (!game) return;
+  stopTimer();
   keyHandler = null;
-  const previousBest = computeStats(getHistory()).best;
+  const previous = computeStats(getHistory());
   const result = createResult(game.settings, game.answers);
   const saved = addResult(result);
-  const { settings, countries } = game;
+  const { settings, countries, timed } = game;
   game = null;
 
   const pct = percent(result.score, result.total);
-  const isRecord = !previousBest || pct > percent(previousBest.score, previousBest.total);
-  const verdict = pct === 100 ? 'Perfektní, všechno správně!'
-    : pct >= 70 ? 'Výborně, svět znáš.'
-      : pct >= 40 ? 'Slušné, ještě je co objevovat.'
-        : 'Tohle chce ještě cestovat.';
+  // Rekord: v klasické hře nejvyšší procenta, ve hře na čas nejvíc správných odpovědí
+  const isRecord = timed
+    ? !previous.bestTimed || result.score > previous.bestTimed.score
+    : !previous.best || pct > percent(previous.best.score, previous.best.total);
+  const verdict = timed
+    ? `${result.total} odpovědí za ${TIME_LIMIT} s, z toho ${pct} % správně.`
+    : pct === 100 ? 'Perfektní, všechno správně!'
+      : pct >= 70 ? 'Výborně, svět znáš.'
+        : pct >= 40 ? 'Slušné, ještě je co objevovat.'
+          : 'Tohle chce ještě cestovat.';
   const mistakes = result.answers.filter((a) => !a.ok);
 
   fill(view, el('div', { class: 'stack stack-lg' },
-    pageHeader('Hotovo', describeSettings(settings)),
+    pageHeader(timed ? 'Čas vypršel' : 'Hotovo', describeSettings(settings)),
     el('div', { class: 'grid' },
       el('section', { class: 'col-lg-5 stack' },
         el('div', { class: 'panel center stack' },
           // Kruh se skóre: barevná část odpovídá procentům (CSS proměnná --p)
           el('div', { class: 'ring', style: `--p: ${pct}`, role: 'img', 'aria-label': `${pct} % správně` },
             el('div', { class: 'ring-inner' },
-              el('div', {}, el('strong', {}, `${result.score} / ${result.total}`), el('span', {}, `${pct} %`)))),
+              timed
+                ? el('div', {}, el('strong', {}, String(result.score)), el('span', {}, 'správně'))
+                : el('div', {}, el('strong', {}, `${result.score} / ${result.total}`), el('span', {}, `${pct} %`)))),
           el('p', {}, verdict)),
         isRecord && result.score > 0 && stateBox('success', 'Nový osobní rekord!'),
         !saved && stateBox('error', 'Výsledek se nepodařilo uložit – úložiště prohlížeče je plné nebo zakázané.'),
@@ -601,7 +719,8 @@ function renderResults() {
     el('div', { class: 'stats' },
       stat(String(stats.quizzes), 'kvízů'),
       stat(`${percent(stats.ok, stats.total)} %`, 'úspěšnost'),
-      stat(`${percent(stats.best.score, stats.best.total)} %`, 'nejlepší')),
+      stat(stats.best ? `${percent(stats.best.score, stats.best.total)} %` : '–', 'nejlepší kvíz'),
+      stat(stats.bestTimed ? String(stats.bestTimed.score) : '–', `rekord za ${TIME_LIMIT} s`)),
     el('div', { class: 'grid' },
       el('section', { class: 'col-lg-7 stack' },
         el('h2', {}, 'Odehrané kvízy'),
@@ -659,6 +778,11 @@ function router() {
   const params = hash.match(route.pattern).slice(1);
   renderToken += 1;
   keyHandler = null; // klávesy kvízu platí jen na obrazovce s otázkou
+  // Hra na čas při odchodu z obrazovky kvízu končí (čas by jinak běžel dál)
+  if (game?.timed && route.tab !== 'quiz') {
+    stopTimer();
+    game = null;
+  }
   // Zvýraznění aktivní záložky v navigaci
   document.querySelectorAll('.tabbar a').forEach((a) => {
     if (a.dataset.tab === route.tab) a.setAttribute('aria-current', 'page');
