@@ -1,7 +1,9 @@
-# Dá se dneska hrát?
+# Grand Slam kvíz
 
-Webová aplikace pro tenisty. Podle předpovědi počasí řekne, jestli se dá hrát venku,
-najde kurty a haly v okolí a slouží jako deník odehraných zápasů.
+Webová aplikace pro fanoušky tenisu. Testuje, jak dobře znáš vítěze dvouher na čtyřech
+grandslamech: Australian Open, Roland Garros, Wimbledonu a US Open. Otázky vznikají
+z aktuálních dat Wikidat. Po každé odpovědi aplikace ukáže fotku a krátký profil hráče
+nebo hráčky z Wikipedie.
 
 Školní projekt: klientská webová aplikace, která využívá REST API a paměť prohlížeče.
 Je napsaná v čistém HTML, CSS a JavaScriptu (ES moduly). Nepoužívá frameworky,
@@ -9,91 +11,112 @@ build krok, backend ani API klíče.
 
 **Web:** https://davcis.github.io/da-se-dneska-hrat/
 
+> Repozitář se jmenuje `da-se-dneska-hrat`, protože původně šlo o aplikaci s počasím pro tenis.
+> Veřejné API pro hledání kurtů (Overpass) ale bylo nespolehlivé, a tak se aplikace změnila
+> na kvíz. Design zůstal stejný.
+
 ## Co aplikace umí
 
-### 1. Moje místa
-- Vyhledání města (až 5 výsledků) a uložení do oblíbených, odebrání z oblíbených.
-- U každého místa štítek pro aktuální hodinu: **hraj**, **ujde** nebo **nehraj**.
+### 1. Kvíz
+- **Nastavení:**
+  - kategorie: muži, ženy, nebo obojí
+  - období: od roku 2000, open éra (od 1968), nebo celá historie (od 1877)
+  - počet otázek: 5, 10 nebo 15
+- **Tři typy otázek**, každá má 4 možnosti:
+  - *Kdo vyhrál Wimbledon 2019?*
+  - *Ve kterém roce vyhrála Martina Navrátilová US Open?*
+  - *Který grandslam vyhrál Roger Federer v roce 2004?*
+- **Špatné možnosti** se vybírají přednostně z let blízkých správné odpovědi, aby otázka
+  nebyla příliš snadná. Aplikace hlídá, aby žádná špatná možnost nebyla ve skutečnosti
+  také správná.
+- **Po odpovědi:** vyhodnocení, profil hráče z Wikipedie (fotka, popis, počet grandslamových
+  titulů ve dvouhře, odkaz na článek).
+- **Na konci:** skóre, procenta, případný osobní rekord a seznam chyb.
 
-### 2. Detail místa
-- Předpověď na 7 dní. Po výběru dne se ukážou jeho hodiny: teplota, srážky,
-  pravděpodobnost srážek, vítr a štítek.
-- Tenisové kurty a haly do 20 km seřazené podle vzdálenosti.
-  - Jako **hala** se označí `leisure=sports_hall` nebo místo s `indoor=yes`, `covered=yes`
-    či jakoukoli značkou `building=*`. Místo štítku počasí ukazuje „Hala: na počasí nezáleží“.
-  - `leisure=sports_centre` bez těchto údajů se zobrazí jako **sportovní areál**.
-  - Kurt bez názvu se zobrazí jako „Tenisový kurt“ se vzdáleností.
-  - Když je aktuální štítek „nehraj“, jsou haly v seznamu první a aplikace je nabídne jako náhradu.
+### 2. Šampioni
+- Přehled všech vítězů s filtrem podle turnaje, kategorie a jména hráče. Hledání nerozlišuje
+  velká a malá písmena ani diakritiku, takže „djokovic“ najde „Djoković“.
+- Žebříček hráčů s nejvíce tituly (ze všech grandslamů nebo jen z vybraného).
+- Tlačítko pro ruční aktualizaci dat.
 
-### 3. Deník
-- Přidání a smazání zápasu: datum, soupeř, místo, venku/hala, povrch, skóre po setech,
-  výhra/prohra (předvyplní se podle setů).
-- Bilance celkem a podle povrchu.
-
-## Pravidla štítku
-
-Všechny hranice jsou v konstantě `RULES` na začátku `js/app.js`.
-
-| Štítek | Podmínka |
-|---|---|
-| **nehraj** | srážky > 0,2 mm **nebo** vítr > 35 km/h **nebo** teplota < 5 °C či > 35 °C |
-| **hraj** | bez srážek **a** pravděpodobnost srážek < 30 % **a** vítr < 20 km/h **a** teplota 15–28 °C |
-| **ujde** | vše ostatní |
+### 3. Výsledky
+- Počet odehraných kvízů, celková a nejlepší úspěšnost.
+- Úspěšnost podle turnaje.
+- Seznam odehraných kvízů a posledních chyb k zopakování.
+- Smazání historie.
 
 ## Použitá API
 
-Všechna API jsou veřejná a bez klíče.
+Obě API jsou veřejná, bez klíče a povolují volání z prohlížeče (CORS).
 
-| API | K čemu | Parametry |
+| API | K čemu | Jak |
 |---|---|---|
-| [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) `https://geocoding-api.open-meteo.com/v1/search` | vyhledání města | `name`, `count=5`, `language=cs` |
-| [Open-Meteo Forecast](https://open-meteo.com/en/docs) `https://api.open-meteo.com/v1/forecast` | hodinová předpověď | `hourly=temperature_2m,precipitation,precipitation_probability,wind_speed_10m`, `forecast_days=7`, `timezone=auto` |
-| [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) `https://overpass-api.de/api/interpreter` (záloha `https://overpass.private.coffee/api/interpreter`) | kurty a haly z OpenStreetMap | `sport=tennis` spolu s `leisure=pitch`, `sports_centre` nebo `sports_hall`, `around:20000`, `out center tags` |
+| [Wikidata Query Service](https://query.wikidata.org/) `https://query.wikidata.org/sparql` | seznam všech vítězů | `GET ?query=<SPARQL dotaz>&format=json` |
+| [Wikipedia REST API](https://en.wikipedia.org/api/rest_v1/) `https://cs.wikipedia.org/api/rest_v1/page/summary/<článek>` | profil hráče | když český článek neexistuje, použije se `en.wikipedia.org` |
+
+**SPARQL dotaz** (v `js/api.js`) hledá na Wikidatech tenisové soutěže, například
+*Wimbledon 2019 – dvouhra mužů*:
+- soutěž je částí (`P361`) ročníku jednoho ze 4 grandslamů
+- má kategorii (`P2094`) dvouhra mužů nebo žen
+- vrací vítěze (`P1346`), datum (`P585`) a názvy článků na české a anglické Wikipedii
 
 Ikony: [Lucide](https://lucide.dev) (pevná verze 0.469.0 z CDN unpkg).
+
+### Čištění dat
+
+Data z Wikidat zpracovává funkce `cleanChampions` v `js/quiz.js`:
+- **Duplicity:** stejný ročník a vítěz se může vrátit víckrát. Aplikace z nich nechá jen jeden záznam.
+- **Nejednoznačné ročníky:** když má ročník dva různé vítěze (Australian Open 1977 se hrálo
+  dvakrát), aplikace ho vynechá, aby otázka měla jen jednu správnou odpověď.
+- **Chybějící jméno:** záznam, u kterého místo jména přijde jen identifikátor (`Q…`),
+  aplikace vynechá.
+
+Výsledkem je zhruba 950 vítězů. Chybí jen roky, kdy se turnaj nehrál
+(např. Australian Open 1986, Wimbledon 2020).
 
 ## Data a offline režim
 
 **localStorage** (klíče s předponou `dsdh:`):
-- `favorites`: oblíbená místa
-- `matches`: zápasy z deníku
-- `forecast:<id místa>`: poslední stažená předpověď a čas stažení
-- `courts:<id místa>`: poslední seznam kurtů a čas stažení
+- `champions`: vyčištěný seznam vítězů a čas stažení (asi 100 kB)
+- `profiles`: profily hráčů z Wikipedie (max. 150, nejstarší se mažou)
+- `history`: posledních 50 odehraných kvízů včetně odpovědí
+- `settings`: poslední nastavení kvízu
 
-**Jak dlouho se data nestahují znovu:**
-- Předpověď se znovu stahuje nejdřív po 15 minutách.
-- Kurty se z cache obnovují nejdřív po 24 hodinách, aby se šetřilo Overpass API.
-- Veřejný Overpass bývá přetížený a odpoví „at capacity“ (chyba 502). Při chybách 429
-  a 502–504 aplikace server zkusí znovu po 2 s a po 5 s. Když hlavní server `overpass-api.de`
-  pořád nemůže nebo do 30 s neodpoví, pošle stejný dotaz na záložní veřejnou instanci
-  `overpass.private.coffee`. Když selže i ta, nabídne tlačítko „Zkusit znovu“.
-- Když stažení selže nebo je zařízení offline, aplikace ukáže uložená data a čas jejich stažení.
-- Service worker (`sw.js`) uloží soubory aplikace a knihovnu ikon, takže se aplikace spustí
-  i bez internetu. Soubory aplikace načítá nejdřív ze sítě, aby byla vždy aktuální verze,
-  a teprve offline z cache.
+**Jak se data obnovují:**
+- Seznam vítězů se stahuje znovu nejdřív po 7 dnech. Mění se jen po skončení grandslamu
+  a dotaz trvá 5–15 sekund.
+- Když stažení selže nebo je zařízení offline, aplikace použije uloženou verzi a napíše to.
+- Bez uložených dat a bez připojení ukáže chybu a tlačítko „Zkusit znovu“.
+- Profil hráče se po prvním načtení ukládá. Offline se ukážou uložené profily, u ostatních
+  aplikace napíše, že se načtou po připojení.
+- Service worker (`sw.js`) uloží soubory aplikace a knihovnu ikon. Díky tomu se aplikace
+  spustí i bez internetu a kvíz jde hrát z uložených dat. Soubory aplikace načítá nejdřív
+  ze sítě, aby byla vždy aktuální verze, a teprve offline z cache.
 
 ## Struktura
 
 ```
 index.html        kostra stránky, horní lišta a navigace
 css/style.css     styly: proměnné, 12sloupcová mřížka, komponenty
-js/app.js         směrování, obrazovky, pravidla štítku, práce s cache
-js/api.js         volání REST API a zpracování odpovědí (vzdálenost, druh kurtu)
+js/app.js         směrování, obrazovky (kvíz, šampioni, výsledky), práce s cache
+js/api.js         volání REST API (Wikidata, Wikipedie)
+js/quiz.js        logika bez DOM: čištění dat, tvorba otázek, statistiky
 js/storage.js     čtení a zápis do localStorage
-js/match.js       logika deníku: kontrola zápasu, skóre, bilance
 sw.js             service worker pro spuštění bez internetu
 ```
 
-**Navigace:** obrazovky se přepínají podle části adresy za `#`: `#/`, `#/misto/<id>`
-a `#/denik`. Díky tomu funguje i na GitHub Pages bez nastavení serveru.
+**Navigace:** obrazovky se přepínají podle části adresy za `#`: `#/` (kvíz),
+`#/sampioni` a `#/vysledky`. Díky tomu funguje i na GitHub Pages bez nastavení serveru.
 
-**Bezpečnost:** vstupy uživatele i data z API se vkládají jako text (`textContent`,
-textové uzly), nikdy přes `innerHTML`.
+**Bezpečnost:**
+- Vstupy uživatele i data z API se vkládají jako text (`textContent`, textové uzly),
+  nikdy přes `innerHTML`.
+- Fotky a odkazy z Wikipedie se použijí jen tehdy, když začínají na `https://`.
 
 **Responzivita:**
-- Na mobilu je obsah v jednom sloupci se spodní navigací.
-- Od 600 px je navigace v horní liště.
-- Od 960 px se obrazovky dělí na dva sloupce.
+- Na mobilu je obsah v jednom sloupci se spodní navigací a možnosti odpovědí jsou pod sebou.
+- Od 600 px je navigace v horní liště a možnosti odpovědí jsou ve dvou sloupcích.
+- Od 960 px se obrazovky dělí na dva sloupce (např. otázka vlevo, profil hráče vpravo).
 - Odsazení používá jen proměnné `--space-1` až `--space-7`.
 
 ## Spuštění
