@@ -36,7 +36,7 @@ export function saveCountries(countries) {
 /* ---------- Nastavení a historie kvízů ---------- */
 
 export function getSettings() {
-  return read('settings', { game: 'classic', mode: 'mix', area: 'world', count: 10 });
+  return read('settings', { mode: 'mix', area: 'world', count: 10 });
 }
 
 export function saveSettings(settings) {

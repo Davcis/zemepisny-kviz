@@ -41,11 +41,7 @@ export const MODES = {
   mix: { name: 'Vše', types: ['flag', 'region', 'pop', 'area', 'gdp'] },
   flags: { name: 'Vlajky', types: ['flag'] },
   numbers: { name: 'Čísla', types: ['pop', 'area', 'gdp'] },
-  duel: { name: 'Souboj', types: ['pop', 'area', 'gdp'], duel: true }, // vždy 2 země: která je „větší“?
 };
-// Klasická hra má pevný počet otázek, hra na čas trvá TIME_LIMIT sekund
-export const GAMES = { classic: 'Klasická', timed: 'Na čas (60 s)' };
-export const TIME_LIMIT = 60;
 export const AREAS = {
   world: { name: 'Celý svět', regions: null },
   europe: { name: 'Evropa a Střední Asie', regions: ['ECS'] },
@@ -132,7 +128,6 @@ export function typesFor(settings) {
 export function createQuestions(countries, settings, count, random = Math.random) {
   const pool = filterCountries(countries, settings.area);
   const types = typesFor(settings);
-  const duel = Boolean(MODES[settings.mode]?.duel);
   const used = new Set(); // země, na které už byla otázka (vlajka, část světa)
   const seen = new Set();  // už použité otázky, ať se žádná neopakuje
   const questions = [];
@@ -141,7 +136,7 @@ export function createQuestions(countries, settings, count, random = Math.random
     const type = types[Math.floor(random() * types.length)];
     const question = type === 'flag' || type === 'region'
       ? subjectQuestion(type, pool, countries, used, random)
-      : compareQuestion(type, pool, random, duel);
+      : compareQuestion(type, pool, random);
     if (!question) continue;
     const key = `${question.text}|${[...question.options].sort().join('|')}`;
     if (seen.has(key)) continue;
@@ -175,30 +170,24 @@ function subjectQuestion(type, pool, countries, used, random) {
   return { type, text, options, answer: options.indexOf(correct), subject, countries: [subject] };
 }
 
-// Porovnání zemí: buď 4 země (která má nejvíc / nejméně obyvatel, největší rozlohu…),
-// nebo souboj 2 zemí (která má víc obyvatel, je větší…)
-function compareQuestion(type, pool, random, duel = false) {
-  const size = duel ? 2 : CHOICES;
-  const candidates = shuffle(pool.filter((c) => c[type] != null), random).slice(0, size);
-  if (candidates.length < size) return null;
-  const most = duel || random() < 0.6; // u souboje vždy "víc", jinak častěji "nejvíc", občas "nejméně"
+// Porovnání 4 zemí: která má nejvíc / nejméně obyvatel, největší rozlohu…
+function compareQuestion(type, pool, random) {
+  const candidates = shuffle(pool.filter((c) => c[type] != null), random).slice(0, CHOICES);
+  if (candidates.length < CHOICES) return null;
+  const most = random() < 0.6; // častěji "nejvíc", občas "nejméně"
   // Seřadíme od vítěze: u "nejvíc" sestupně, u "nejméně" vzestupně
   const ranked = [...candidates].sort((a, b) => (most ? b[type] - a[type] : a[type] - b[type]));
   const [first, second] = ranked;
   const gap = most ? first[type] / second[type] : second[type] / first[type];
   if (gap < MIN_GAP) return null;
-  const texts = duel ? {
-    pop: 'Která země má víc obyvatel?',
-    area: 'Která země je větší rozlohou?',
-    gdp: 'Kde je vyšší HDP na obyvatele?',
-  } : {
+  const texts = {
     pop: most ? 'Která země má nejvíc obyvatel?' : 'Která země má nejméně obyvatel?',
     area: most ? 'Která země je největší rozlohou?' : 'Která země je nejmenší rozlohou?',
     gdp: most ? 'Kde je nejvyšší HDP na obyvatele?' : 'Kde je nejnižší HDP na obyvatele?',
   };
   const options = candidates.map((c) => c.name);
   return {
-    type, duel, text: texts[type], options, answer: options.indexOf(first.name), ranked, countries: candidates,
+    type, text: texts[type], options, answer: options.indexOf(first.name), ranked, countries: candidates,
   };
 }
 
@@ -256,24 +245,18 @@ export function percent(part, total) {
   return total ? Math.round((part / total) * 100) : 0;
 }
 
-// Souhrn historie: počet kvízů, celková úspěšnost, rekordy, úspěšnost podle typu otázky, chyby.
-// best = nejlepší klasický kvíz (podle procent), bestTimed = nejvíc správných odpovědí ve hře na čas.
+// Souhrn historie: počet kvízů, celková a nejlepší úspěšnost, úspěšnost podle typu otázky, chyby
 export function computeStats(history) {
   const byType = Object.fromEntries(Object.keys(TYPES).map((t) => [t, { ok: 0, total: 0 }]));
   let ok = 0;
   let total = 0;
   let best = null;
-  let bestTimed = null;
   const mistakes = [];
 
   for (const result of history) {
     ok += result.score;
     total += result.total;
-    if (result.settings?.game === 'timed') {
-      if (!bestTimed || result.score > bestTimed.score) bestTimed = result;
-    } else if (!best || percent(result.score, result.total) > percent(best.score, best.total)) {
-      best = result;
-    }
+    if (!best || percent(result.score, result.total) > percent(best.score, best.total)) best = result;
     for (const answer of result.answers) {
       const bucket = byType[answer.type];
       if (bucket) {
@@ -284,12 +267,10 @@ export function computeStats(history) {
     }
   }
   mistakes.sort((a, b) => b.playedAt - a.playedAt);
-  return { quizzes: history.length, ok, total, best, bestTimed, byType, mistakes };
+  return { quizzes: history.length, ok, total, best, byType, mistakes };
 }
 
-// Krátký popis nastavení, např. "Vlajky · Evropa a Střední Asie" nebo "Na čas · Souboj · Celý svět"
+// Krátký popis nastavení, např. "Vlajky · Evropa a Střední Asie"
 export function describeSettings(settings) {
-  const parts = [MODES[settings.mode]?.name, AREAS[settings.area]?.name];
-  if (settings.game === 'timed') parts.unshift('Na čas');
-  return parts.filter(Boolean).join(' · ');
+  return `${MODES[settings.mode]?.name || ''} · ${AREAS[settings.area]?.name || ''}`;
 }

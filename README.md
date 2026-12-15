@@ -17,27 +17,19 @@ build krok, backend ani API klíče.
 
 ### 1. Kvíz
 - **Nastavení:**
-  - hra: klasická (5, 10 nebo 15 otázek), nebo na čas (60 sekund, co nejvíc správných odpovědí)
-  - otázky: všechny typy, jen vlajky, jen čísla, nebo souboj dvou zemí
+  - otázky: všechny typy, jen vlajky, nebo jen čísla
   - oblast: celý svět, Evropa a Střední Asie, Asie a Tichomoří, Afrika a Blízký východ, nebo Amerika
-  - počet otázek: 5, 10 nebo 15 (jen u klasické hry)
+  - počet otázek: 5, 10 nebo 15
 - **Typy otázek**, každá má 4 možnosti:
   - **Vlajky:** *Které zemi patří tahle vlajka?* Špatné možnosti jsou hlavně ze stejné části
     světa, protože sousední země mívají podobné vlajky.
   - **Části světa:** *Ve které části světa leží Kambodža?* (jen při oblasti „Celý svět“)
   - **Obyvatelé, rozloha, HDP na obyvatele:** *Která země má nejvíc obyvatel?*, nebo naopak
     *nejméně*. Aby otázka nebyla loterie, vítěz musí být aspoň o 15 % před druhou zemí.
-  - **Souboj:** vedle sebe jsou 2 země s vlajkou a názvem a hráč vybírá, která je „větší“:
-    má víc obyvatel, větší rozlohu, nebo vyšší HDP na obyvatele. Po odpovědi se u obou
-    zemí ukážou skutečné hodnoty.
 - **Po odpovědi:**
   - u vlajky a části světa karta země se všemi údaji
   - u porovnání všechny 4 země seřazené podle hodnoty
-- **Hra na čas:** odpočet nahoře se v posledních 10 sekundách zbarví červeně. Po odpovědi
-  se hned ukáže další otázka a otázky se doplňují, dokud neuběhne minuta. Hra se ukončí
-  i odchodem na jinou obrazovku.
-- **Na konci:** skóre, procenta, případný osobní rekord a seznam chyb. Rekord se počítá zvlášť:
-  u klasické hry nejvyšší procenta, u hry na čas nejvíc správných odpovědí.
+- **Na konci:** skóre, procenta, případný osobní rekord a seznam chyb.
 
 ### 2. Země
 - Přehled všech 216 států a území.
@@ -51,7 +43,7 @@ build krok, backend ani API klíče.
 - Tlačítko pro ruční aktualizaci dat.
 
 ### 3. Výsledky
-- Počet odehraných kvízů, celková a nejlepší úspěšnost, rekord ve hře na čas.
+- Počet odehraných kvízů, celková a nejlepší úspěšnost.
 - Úspěšnost podle typu otázky.
 - Seznam odehraných kvízů a posledních chyb k zopakování (u vlajek i s vlajkou).
 - Smazání historie.
@@ -130,8 +122,7 @@ sw.js             service worker pro spuštění bez internetu
 - Tmavý režim se zapne podle nastavení systému (`prefers-color-scheme`). Barvy se v něm obrátí:
   tlačítka jsou bílá na černém. Všechny barvy jsou v CSS proměnných, takže tmavý režim jen mění
   jejich hodnoty.
-- V kvízu jde odpovídat klávesami A–D nebo 1–4 (v souboji šipkami ← a →) a Enter přejde
-  na další otázku.
+- V kvízu jde odpovídat klávesami A–D nebo 1–4 a Enter přejde na další otázku.
 - Při zapnutém „omezit pohyb“ (`prefers-reduced-motion`) se vypnou animace.
 
 **Responzivita:**
