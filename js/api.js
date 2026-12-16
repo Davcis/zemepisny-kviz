@@ -12,75 +12,75 @@
 //   uvidíš údaje o Česku. Přesně tohle dělá náš kód, jen automaticky.
 //
 // Světová banka (World Bank) má API zdarma a bez registrace (bez "klíče").
-// Stahujeme z něj seznam všech zemí: kód, anglický název a oblast světa.
+// Stahujeme z něj seznam všech zemí: kód a oblast světa.
 //
 // Vlajky se tady nestahují: jsou to obyčejné obrázky <img> z webu flagcdn.com,
-// prohlížeč si je načte sám (viz funkce flagImage v app.js).
+// prohlížeč si je načte sám (viz funkce obrazekVlajky v app.js).
 
-// "import" = vezmeme si funkci z jiného souboru (quiz.js).
+// "import" = vezmeme si funkci z jiného souboru (kviz.js).
 // Funguje to, protože soubory jsou tzv. ES moduly
 // (v index.html je <script type="module">).
-import { buildCountries } from './quiz.js';
+import { sestavZeme } from './kviz.js';
 
 // Adresa API. Parametry za otazníkem:
 //   format=json  = chceme JSON (jinak by API vrátilo XML)
 //   per_page=400 = kolik řádků najednou (zemí je kolem 300 i se souhrny, chceme všechny)
-const COUNTRIES_URL = 'https://api.worldbank.org/v2/country?format=json&per_page=400';
+const ADRESA_API = 'https://api.worldbank.org/v2/country?format=json&per_page=400';
 
 // ---------------------------------------------------------------------
-// fetchCountries() – stáhne seznam zemí. Volá ji app.js.
+// stahniZeme() – stáhne seznam zemí. Volá ji app.js.
 // ---------------------------------------------------------------------
 //
 // "export" = funkci mohou používat i jiné soubory (přes import).
 //
 // "async" znamená, že funkce dělá něco, co trvá (čeká na internet).
 // Uvnitř pak můžeme psát "await" = "počkej, až tohle doběhne, a pak pokračuj".
-// Kdo funkci volá, musí také použít await: const countries = await fetchCountries()
-export async function fetchCountries() {
+// Kdo funkci volá, musí také použít await: const seznamZemi = await stahniZeme()
+export async function stahniZeme() {
   // AbortController = "dálkové ovládání", kterým jde probíhající stahování zrušit.
-  const controller = new AbortController();
+  const ovladac = new AbortController();
   // setTimeout(funkce, čas) spustí funkci za daný čas (v milisekundách).
   // Za 30 s tedy stahování zrušíme, pokud mezitím neskončilo.
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const casovac = setTimeout(() => ovladac.abort(), 30000);
 
   // try { ... } catch { ... } = "zkus tohle, a když nastane chyba, udělej tamto".
   // Bez toho by chyba (např. vypadlý internet) shodila celý program.
   try {
-    // fetch(url) = pošle požadavek na server a vrátí odpověď (Response).
+    // fetch(adresa) = pošle požadavek na server a vrátí odpověď.
     // signal propojí fetch s naším "dálkovým ovládáním" výše.
-    const res = await fetch(COUNTRIES_URL, { signal: controller.signal });
+    const odpoved = await fetch(ADRESA_API, { signal: ovladac.signal });
 
-    // res.ok je true, když server odpověděl "v pořádku" (kód 200–299).
+    // odpoved.ok je true, když server odpověděl "v pořádku" (kód 200–299).
     // Jinak (např. 404 = nenalezeno, 500 = chyba serveru) vyhodíme vlastní chybu.
     // "throw new Error(...)" = vytvoř chybu se zprávou; skočí se do nejbližšího catch.
-    // Zápis `...${res.status}...` (zpětné uvozovky) vloží hodnotu proměnné do textu.
-    if (!res.ok) throw new Error(`Server odpověděl chybou ${res.status}.`);
+    // Zápis `...${odpoved.status}...` (zpětné uvozovky) vloží hodnotu do textu.
+    if (!odpoved.ok) throw new Error(`Server odpověděl chybou ${odpoved.status}.`);
 
-    // res.json() přečte odpověď a převede ji z textu JSON na JS objekt.
-    const data = await res.json();
+    // odpoved.json() přečte odpověď a převede ji z textu JSON na JS objekt.
+    const data = await odpoved.json();
 
     // Světová banka vrací pole o dvou prvcích:
     //   [ {informace o stránkování}, [řádek, řádek, řádek, ...] ]
-    // My potřebujeme to druhé (index 1, protože pole se čísluje od 0).
+    // My potřebujeme to druhé (pořadí 1, protože pole se čísluje od 0).
     // Array.isArray(x) = je x pole?  "!" = negace ("není").  "||" = "nebo".
-    if (!Array.isArray(data) || !Array.isArray(data[1])) throw new Error('Server vrátil neočekávaná data.');
+    if (!Array.isArray(data) || !Array.isArray(data[1])) throw new Error('Server vrátil chybná data.');
 
-    // Z řádků poskládáme seznam zemí (funkce buildCountries v quiz.js)
-    return buildCountries(data[1]);
-  } catch (err) {
+    // Z řádků poskládáme seznam zemí (funkce sestavZeme v kviz.js)
+    return sestavZeme(data[1]);
+  } catch (chyba) {
     // Sem se dostaneme při jakékoli chybě výše. Převedeme ji na českou větu,
     // kterou pak aplikace ukáže uživateli.
     // AbortError = stahování jsme zrušili my (vypršel čas).
-    if (err.name === 'AbortError') throw new Error('Server neodpověděl včas.');
+    if (chyba.name === 'AbortError') throw new Error('Server neodpověděl včas.');
     // TypeError u fetch = vůbec se nepodařilo spojit (např. jsme offline).
-    if (err instanceof TypeError) throw new Error('Nepodařilo se připojit k serveru.');
-    // SyntaxError = odpověď nebyla platný JSON (res.json() selhal).
-    if (err instanceof SyntaxError) throw new Error('Server vrátil chybnou odpověď.');
+    if (chyba instanceof TypeError) throw new Error('Nepodařilo se připojit k serveru.');
+    // SyntaxError = odpověď nebyla platný JSON (odpoved.json() selhal).
+    if (chyba instanceof SyntaxError) throw new Error('Server vrátil chybná data.');
     // Jiné chyby (např. ty naše vlastní výše) pošleme dál beze změny.
-    throw err;
+    throw chyba;
   } finally {
     // finally se provede vždycky – po úspěchu i po chybě.
     // Zrušíme časovač, aby později zbytečně nespustil abort.
-    clearTimeout(timer);
+    clearTimeout(casovac);
   }
 }

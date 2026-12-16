@@ -1,5 +1,5 @@
 // =====================================================================
-// storage.js – ukládání dat do paměti prohlížeče (localStorage)
+// uloziste.js – ukládání dat do paměti prohlížeče (localStorage)
 // =====================================================================
 //
 // Co je localStorage?
@@ -16,37 +16,37 @@
 //     JSON.parse('{"a":1}')     → { a: 1 }    (text → objekt)
 //
 // Co tu ukládáme:
-//   zk:countries – stažená data o zemích (aby šel kvíz hrát i bez internetu)
-//   zk:settings  – poslední nastavení kvízu (aby si ho aplikace pamatovala)
-//   zk:history   – odehrané kvízy (pro obrazovku Výsledky)
+//   zk:zeme      – stažená data o zemích (aby šel kvíz hrát i bez internetu)
+//   zk:nastaveni – poslední nastavení kvízu (aby si ho aplikace pamatovala)
+//   zk:historie  – odehrané kvízy (pro obrazovku Výsledky)
 //
 // Všechny klíče mají předponu "zk:" (Zeměpisný Kvíz), aby se nepletly
 // s jinými aplikacemi na stejné doméně (např. davcis.github.io).
 
-const PREFIX = 'zk:';
+const PREDPONA = 'zk:';
 
 // ---------------------------------------------------------------------
-// read(key, fallback) – přečte hodnotu z úložiště.
-// fallback = co vrátit, když tam nic není nebo se čtení nepovede.
+// nacti(klic, vychozi) – přečte hodnotu z úložiště.
+// vychozi = co vrátit, když tam nic není nebo se čtení nepovede.
 // ---------------------------------------------------------------------
-function read(key, fallback) {
+function nacti(klic, vychozi) {
   try {
-    // PREFIX + key spojí texty: 'zk:' + 'history' = 'zk:history'
-    const raw = localStorage.getItem(PREFIX + key);
+    // PREDPONA + klic spojí texty: 'zk:' + 'historie' = 'zk:historie'
+    const text = localStorage.getItem(PREDPONA + klic);
     // Ternární operátor: podmínka ? hodnota_když_ano : hodnota_když_ne
-    // getItem vrací null, když klíč neexistuje – pak vrátíme fallback.
-    return raw ? JSON.parse(raw) : fallback;
+    // getItem vrací null, když klíč neexistuje – pak vrátíme výchozí hodnotu.
+    return text ? JSON.parse(text) : vychozi;
   } catch {
-    return fallback; // poškozená data (neplatný JSON) nebo prohlížeč úložiště zakázal
+    return vychozi; // poškozená data (neplatný JSON) nebo prohlížeč úložiště zakázal
   }
 }
 
 // ---------------------------------------------------------------------
-// write(key, value) – uloží hodnotu. Vrací true (povedlo se) / false (nepovedlo).
+// uloz(klic, hodnota) – uloží hodnotu. Vrací true (povedlo se) / false (nepovedlo).
 // ---------------------------------------------------------------------
-function write(key, value) {
+function uloz(klic, hodnota) {
   try {
-    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    localStorage.setItem(PREDPONA + klic, JSON.stringify(hodnota));
     return true;
   } catch {
     return false; // např. plné úložiště (bývá kolem 5 MB) nebo anonymní režim
@@ -56,50 +56,50 @@ function write(key, value) {
 /* ---------- Data o zemích (offline kopie dat ze Světové banky) ---------- */
 
 // Vrátí uložená data o zemích, nebo null, když ještě nic uloženého není.
-// Uložený objekt vypadá takto: { fetchedAt: čas stažení, countries: [ ...země ] }
-export function getCachedCountries() {
-  return read('countries', null);
+// Uložený objekt vypadá takto: { stazeno: čas stažení, seznamZemi: [ ...země ] }
+export function nactiUlozeneZeme() {
+  return nacti('zeme', null);
 }
 
 // Uloží nově stažené země spolu s časem stažení.
 // Date.now() = aktuální čas jako číslo (milisekundy od 1. 1. 1970).
-// Podle fetchedAt pak app.js pozná, jestli jsou data stará a mají se stáhnout znovu.
-export function saveCountries(countries) {
-  // { fetchedAt: Date.now(), countries } je zkratka pro { ..., countries: countries }
-  const entry = { fetchedAt: Date.now(), countries };
-  write('countries', entry);
-  return entry;
+// Podle "stazeno" pak app.js pozná, jestli jsou data stará a mají se stáhnout znovu.
+export function ulozZeme(seznamZemi) {
+  // { stazeno: Date.now(), seznamZemi } je zkratka pro { ..., seznamZemi: seznamZemi }
+  const data = { stazeno: Date.now(), seznamZemi };
+  uloz('zeme', data);
+  return data;
 }
 
 /* ---------- Nastavení a historie kvízů ---------- */
 
 // Poslední nastavení kvízu. Když ještě žádné není, použije se výchozí:
-// area 'world' = celý svět, count 10 = 10 otázek.
-export function getSettings() {
-  return read('settings', { area: 'world', count: 10 });
+// oblast 'svet' = celý svět, pocet 10 = 10 otázek.
+export function nactiNastaveni() {
+  return nacti('nastaveni', { oblast: 'svet', pocet: 10 });
 }
 
-export function saveSettings(settings) {
-  write('settings', settings);
+export function ulozNastaveni(nastaveni) {
+  uloz('nastaveni', nastaveni);
 }
 
 // Kolik nejvýš odehraných kvízů si pamatujeme (aby úložiště nepřeteklo).
-const MAX_HISTORY = 50;
+const MAX_HISTORIE = 50;
 
 // Vrátí pole odehraných kvízů (nejnovější první), nebo prázdné pole [].
-export function getHistory() {
-  return read('history', []);
+export function nactiHistorii() {
+  return nacti('historie', []);
 }
 
 // Přidá výsledek nového kvízu na začátek historie.
-// [result, ...getHistory()] = nové pole: nový výsledek a za ním všechny staré.
-// .slice(0, MAX_HISTORY) = nech jen prvních 50 (nejstarší se tím zahodí).
+// [vysledek, ...nactiHistorii()] = nové pole: nový výsledek a za ním všechny staré.
+// .slice(0, MAX_HISTORIE) = nech jen prvních 50 (nejstarší se tím zahodí).
 // Vrací false, když se výsledek nepodařilo uložit (např. plné úložiště).
-export function addResult(result) {
-  return write('history', [result, ...getHistory()].slice(0, MAX_HISTORY));
+export function pridejVysledek(vysledek) {
+  return uloz('historie', [vysledek, ...nactiHistorii()].slice(0, MAX_HISTORIE));
 }
 
 // Smaže historii (uloží místo ní prázdné pole).
-export function clearHistory() {
-  write('history', []);
+export function smazHistorii() {
+  uloz('historie', []);
 }

@@ -19,7 +19,7 @@ build krok, backend ani API klíče.
   - V jednom kvízu se žádná vlajka neopakuje.
   - Špatné možnosti jsou hlavně ze stejné části světa, protože sousední země mívají podobné vlajky.
 - **Po odpovědi:** správná odpověď zezelená, špatná zčervená a ukáže se karta správné země
-  (vlajka, český a anglický název, část světa).
+  (vlajka, název, část světa).
 - **Na konci:** skóre, procenta, případný osobní rekord a seznam chyb s vlajkami.
 
 ### 2. Výsledky
@@ -39,7 +39,7 @@ build krok, backend ani API klíče.
 API Světové banky je veřejné, bez klíče a povoluje volání z prohlížeče (CORS).
 Odpověď je pole `[informace o stránkování, řádky]`, aplikace používá řádky.
 
-**Zpracování dat** dělá funkce `buildCountries` v `js/quiz.js`:
+**Zpracování dat** dělá funkce `sestavZeme` v `js/kviz.js`:
 - Vyřadí souhrny, které API vrací mezi zeměmi (např. „Evropská unie“, „Svět“). Poznají se
   tak, že mají místo oblasti „Aggregates“.
 - Vyřadí území, ke kterému prohlížeč nezná český název (Normanské ostrovy).
@@ -50,9 +50,9 @@ Ikony: [Lucide](https://lucide.dev) (pevná verze 0.469.0 z CDN unpkg).
 ## Data a offline režim
 
 **localStorage** (klíče s předponou `zk:`):
-- `countries`: zpracovaný seznam zemí a čas stažení
-- `history`: posledních 50 odehraných kvízů včetně odpovědí
-- `settings`: poslední nastavení kvízu
+- `zeme`: zpracovaný seznam zemí a čas stažení
+- `historie`: posledních 50 odehraných kvízů včetně odpovědí
+- `nastaveni`: poslední nastavení kvízu
 
 **Jak se data obnovují:**
 - Seznam zemí se stahuje znovu nejdřív po 7 dnech, mění se jen výjimečně.
@@ -72,20 +72,20 @@ Ikony: [Lucide](https://lucide.dev) (pevná verze 0.469.0 z CDN unpkg).
 
 ```
 index.html        kostra stránky, horní lišta a navigace
-css/style.css     styly: proměnné, 12sloupcová mřížka, komponenty
+css/styly.css     styly: proměnné, 12sloupcová mřížka, komponenty
 js/app.js         směrování, obrazovky (kvíz, výsledky), načtení dat s offline kopií
 js/api.js         volání REST API Světové banky
-js/quiz.js        logika bez DOM: zpracování dat, tvorba otázek, statistiky
-js/storage.js     čtení a zápis do localStorage
+js/kviz.js        logika bez DOM: zpracování dat, tvorba otázek, statistiky
+js/uloziste.js    čtení a zápis do localStorage
 sw.js             service worker pro spuštění bez internetu
 ```
 
 **Jak číst kód:** každý soubor má na začátku vysvětlení, co dělá, a komentáře jsou psané
 pro začátečníky. Doporučené pořadí:
-1. `js/storage.js`: nejkratší, ukládání do localStorage
+1. `js/uloziste.js`: nejkratší, ukládání do localStorage
 2. `js/api.js`: jak se stahují data z REST API (`fetch`, `async`/`await`)
-3. `js/quiz.js`: z dat vzniknou země a otázky
-4. `js/app.js`: všechno se vykreslí na stránku (začni funkcí `el()` a pak `router()` na konci)
+3. `js/kviz.js`: z dat vzniknou země a otázky
+4. `js/app.js`: všechno se vykreslí na stránku (začni funkcí `prvek()` a pak `smerovac()` na konci)
 5. `sw.js`: offline režim
 
 **Navigace:** obrazovky se přepínají podle části adresy za `#`: `#/` (kvíz) a `#/vysledky`. Díky tomu funguje i na GitHub Pages bez nastavení serveru.
@@ -132,4 +132,4 @@ a otevřete http://localhost:8080/. Případně použijte `npx serve` nebo rozš
    větev `main` a složku `/ (root)`, a uložte.
 4. Asi za minutu poběží web na `https://<uživatel>.github.io/zemepisny-kviz/`.
 
-Po změně seznamu souborů v `sw.js` zvyšte verzi v konstantě `CACHE`.
+Po změně seznamu souborů v `sw.js` zvyšte verzi v konstantě `CACHE_APLIKACE`.
