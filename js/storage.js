@@ -74,9 +74,9 @@ export function saveCountries(countries) {
 /* ---------- Nastavení a historie kvízů ---------- */
 
 // Poslední nastavení kvízu. Když ještě žádné není, použije se výchozí:
-// mode 'mix' = všechny typy otázek, area 'world' = celý svět, count 10 = 10 otázek.
+// area 'world' = celý svět, count 10 = 10 otázek.
 export function getSettings() {
-  return read('settings', { mode: 'mix', area: 'world', count: 10 });
+  return read('settings', { area: 'world', count: 10 });
 }
 
 export function saveSettings(settings) {

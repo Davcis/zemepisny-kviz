@@ -307,12 +307,6 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
 .field > label > input, .field > label > select { margin-top: var(--space-2); font-weight: 400; }
 
-/* Dvě pole vedle sebe; na velmi úzkém displeji pod sebou */
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-@media (max-width: 359px) {
-  .row { grid-template-columns: 1fr; }
-}
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -336,19 +330,6 @@ fieldset.plain legend { padding: 0; margin-bottom: var(--space-2); }
 .btn-block { width: 100%; }
 /* Tlačítko ve stacku, které se nemá roztáhnout na celou šířku */
 .self-start { align-self: flex-start; }
-
-.icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-.icon-btn:hover { background: var(--surface); color: var(--text); }
 
 /* Přepínač (segmenty) – typ otázek, počet otázek */
 .segmented { display: flex; gap: var(--space-2); }
@@ -405,7 +386,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   white-space: nowrap;
 }
 .tag-ujde { color: var(--ok); background: var(--ok-bg); }
-.tag-none { color: var(--muted); background: var(--surface); font-weight: 600; }
 .tag-win { color: var(--good); background: var(--good-bg); }
 .tag-loss { color: var(--bad); background: var(--bad-bg); }
 
@@ -489,7 +469,7 @@ a.card-main:hover .card-title { text-decoration: underline; }
 .state-success { color: var(--good); background: var(--good-bg); font-weight: 600; }
 
 /* Vlajky v různých velikostech; obrys, aby byly vidět i bílé vlajky */
-.flag-big, .flag-medium, .flag-small {
+.flag-big, .flag-medium {
   display: block;
   flex-shrink: 0;
   height: auto;
@@ -499,36 +479,11 @@ a.card-main:hover .card-title { text-decoration: underline; }
 }
 .flag-big { width: 240px; max-width: 100%; aspect-ratio: 3 / 2; }
 .flag-medium { width: 48px; aspect-ratio: 3 / 2; }
-.flag-small { display: inline-block; width: 24px; aspect-ratio: 3 / 2; }
 /* Obrázek se nenačetl (offline) – zůstane jen šedý obdélník */
 .flag-missing { color: transparent; }
 
 .country-head { display: flex; align-items: center; gap: var(--space-4); }
-.country-name { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .card-main > span { display: block; }
-.ranking .is-winner { font-weight: 700; }
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  align-self: flex-start;
-  margin-left: calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  color: var(--muted);
-  font-weight: 600;
-  text-decoration: none;
-}
-.back:hover { color: var(--text); background: var(--surface); }
-
-.link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  align-self: flex-start;
-  font-weight: 600;
-}
-.link svg.lucide { width: 15px; height: 15px; }
 
 /* =========================================================
    Země a výsledky
@@ -547,16 +502,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
   padding: var(--space-3) 0;
   border-top: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
-}
-
-/* Žebříček s pořadím */
-.ranking { counter-reset: rank; }
-.ranking li span:first-child::before {
-  counter-increment: rank;
-  content: counter(rank) ".";
-  display: inline-block;
-  width: 2em;
-  color: var(--muted);
 }
 
 /* =========================================================
@@ -593,8 +538,6 @@ a.card-main:hover .card-title { text-decoration: underline; }
 .hero-figure strong { display: block; font-size: 30px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hero-figure span { font-size: 14px; color: rgb(255 255 255 / 0.75); }
 .hero .muted, .hero .card-sub { color: rgb(255 255 255 / 0.75); }
-.hero .back { color: rgb(255 255 255 / 0.8); }
-.hero .back:hover { color: #fff; background: rgb(255 255 255 / 0.12); }
 @media (min-width: 600px) {
   .hero { margin: 0; padding: var(--space-6); }
 }
@@ -699,71 +642,3 @@ a.card-main:hover .card-title { text-decoration: underline; }
 .ring-inner span { font-size: 14px; color: var(--muted); }
 .panel.center { text-align: center; }
 
-/* Vodorovné pruhy (úspěšnost podle typu, pořadí ve světě) */
-.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
-.bar-head { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 15px; font-variant-numeric: tabular-nums; }
-.bar { height: 10px; margin-top: var(--space-2); background: var(--surface); overflow: hidden; }
-.bar span { display: block; height: 100%; background: var(--accent); }
-
-/* Přehled zemí jako mřížka karet s vlajkou */
-.country-grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--space-3);
-}
-.tile {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  text-decoration: none;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  transition: transform 0.12s, box-shadow 0.12s;
-}
-.tile:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
-.tile img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-}
-.tile-body { display: grid; gap: 2px; padding: var(--space-3); }
-.tile-name { font-weight: 700; overflow-wrap: anywhere; }
-.tile-value { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) {
-  .tile { transition: none; }
-}
-
-/* Velké údaje v detailu země */
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
-.figure { padding: var(--space-4); background: var(--surface); }
-.figure-label { font-size: 14px; color: var(--muted); }
-.figure-value { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.figure .bar { background: var(--border); }
-.figure-rank { margin-top: var(--space-2); font-size: 13px; color: var(--muted); }
-
-.hero .flag-hero {
-  width: min(320px, 100%);
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
-  background: rgb(255 255 255 / 0.12);
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 4px 12px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  background: rgb(255 255 255 / 0.16);
-}
-.row-wrap { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.chip svg.lucide { width: 15px; height: 15px; }

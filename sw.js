@@ -16,13 +16,13 @@
 // Pozor: service worker nemá přístup ke stránce (DOM) ani k proměnným z app.js.
 // Místo "window" se tu používá "self" (= samotný service worker).
 //
-// Data z API (země a ukazatele) sem nepatří – ta si aplikace ukládá sama
+// Data z API (seznam zemí) sem nepatří – ta si aplikace ukládá sama
 // do localStorage (viz storage.js). Tady ukládáme soubory aplikace, ikony,
 // písmo a vlajky, které už se zobrazily.
 
-// Názvy jednotlivých cache. Číslo verze (v5) zvýšíme, když se změní seznam
+// Názvy jednotlivých cache. Číslo verze (v6) zvýšíme, když se změní seznam
 // souborů – stará cache se pak smaže (viz událost 'activate' níže).
-const CACHE = 'zk-v5'; // soubory aplikace
+const CACHE = 'zk-v6'; // soubory aplikace
 const FLAGS_CACHE = 'zk-flags'; // vlajky se nemění, cache se při nové verzi nemaže
 const FONTS_CACHE = 'zk-fonts'; // písmo z Google Fonts
 
