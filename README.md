@@ -104,6 +104,14 @@ js/storage.js     čtení a zápis do localStorage
 sw.js             service worker pro spuštění bez internetu
 ```
 
+**Jak číst kód:** každý soubor má na začátku vysvětlení, co dělá, a komentáře jsou psané
+pro začátečníky. Doporučené pořadí:
+1. `js/storage.js`: nejkratší, ukládání do localStorage
+2. `js/api.js`: jak se stahují data z REST API (`fetch`, `async`/`await`)
+3. `js/quiz.js`: z dat vzniknou země a otázky
+4. `js/app.js`: všechno se vykreslí na stránku (začni funkcí `el()` a pak `router()` na konci)
+5. `sw.js`: offline režim
+
 **Navigace:** obrazovky se přepínají podle části adresy za `#`: `#/` (kvíz), `#/zeme`,
 `#/zeme/CZE` (detail země) a `#/vysledky`. Díky tomu funguje i na GitHub Pages bez nastavení serveru.
 
